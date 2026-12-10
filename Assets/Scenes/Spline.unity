@@ -4868,8 +4868,8 @@ MonoBehaviour:
   slotCount: 5
   slotSpacing: 1.5
   slotTransferStagger: 0.09
-  nutFitOnPost: 1
-  nutRestOnPost: 0.45
+  nutFitOnPost: 1.3
+  nutRestOnPost: 0.5
   autoTransferFromSlots: 1
   loseWhenNoMoves: 1
   loseCheckedFirst: 1
