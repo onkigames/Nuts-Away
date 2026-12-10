@@ -25,7 +25,10 @@ public class NutsAwaySfx : MonoBehaviour
         _instance = go.AddComponent<NutsAwaySfx>();
     }
 
-    /// <summary>Smallest audio buffer = lowest latency between Play and hearing it.</summary>
+    // On iOS, keep Unity's initial audio configuration. Resetting it here can
+    // synchronously reactivate the native audio session during scene startup.
+#if !UNITY_IOS || UNITY_EDITOR
+    /// <summary>Request a smaller audio buffer on platforms that allow a startup reset.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void LowLatency()
     {
@@ -34,6 +37,7 @@ public class NutsAwaySfx : MonoBehaviour
         config.dspBufferSize = 256;
         AudioSettings.Reset(config);
     }
+#endif
 
     private void Awake()
     {

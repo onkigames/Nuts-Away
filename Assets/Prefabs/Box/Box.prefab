@@ -59,7 +59,7 @@ MonoBehaviour:
   autoSlotRadius: 0.45
   nutSizeRatio: 0.3
   slotNutSize: 0.94
-  nutSizeInBox: 0.7
+  nutSizeInBox: 0.8
   nutsOnPegs: 1
   autoTurnModel: 0
   autoPositionSlots: 0
