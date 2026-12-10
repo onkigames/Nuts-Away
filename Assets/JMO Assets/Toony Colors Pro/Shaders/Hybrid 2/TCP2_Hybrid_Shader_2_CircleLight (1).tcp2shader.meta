@@ -1,0 +1,552 @@
+fileFormatVersion: 2
+guid: 1be3549d19ae9b9479c7c5af4680e6a9
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: 7f24c69ecbea31d49bb0044f94b6c8ea, type: 3}
+  detectedRenderPipeline: Universal Render Pipeline
+  strippedLinesCount: 500
+  shaderSourceCode: "// Toony Colors Pro+Mobile 2\r\n// (c) 2014-2021 Jean Moreno\r\n\r\nShader
+    \"Toony Colors Pro 2/Hybrid Shader 2 (Circle Light)\"\r\n{\r\n\tProperties\r\n\t{\r\n\t\t[Enum(Front,
+    2, Back, 1, Both, 0)] _Cull (\"Render Face\", Float) = 2.0\r\n\t\t[TCP2ToggleNoKeyword]
+    _ZWrite (\"Depth Write\", Float) = 1.0\r\n\t\t[Toggle(_ALPHATEST_ON)] _UseAlphaTest
+    (\"Alpha Clipping\", Float) = 0\r\n\t//# IF_KEYWORD _ALPHATEST_ON\r\n\t\t_Cutoff
+    (\"Alpha Cutoff\", Range(0,1)) = 0.5\r\n\t//# END_IF\r\n\r\n\t//# ========================================================\r\n\t//#
+    Base\r\n\t\t[MainColor] _BaseColor (\"Color\", Color) = (1,1,1,1)\r\n\t\t[MainTexture]
+    _BaseMap (\"Albedo\", 2D) = \"white\" {}\r\n\t\t[TCP2ColorNoAlpha] _HColor (\"Highlight
+    Color\", Color) = (1,1,1,1)\r\n\t\t[TCP2ColorNoAlpha] _SColor (\"Shadow Color\",
+    Color) = (0.2,0.2,0.2,1)\r\n\t\t[Toggle(TCP2_SHADOW_LIGHT_COLOR)] _ShadowColorLightAtten
+    (\"Main Light affects Shadow Color\", Float) = 1\r\n\t\t[Toggle(TCP2_SHADOW_TEXTURE)]
+    _UseShadowTexture (\"Enable Shadow Albedo Texture\", Float) = 0\r\n\t//# IF_KEYWORD
+    TCP2_SHADOW_TEXTURE\r\n\t\t[NoScaleOffset] _ShadowBaseMap (\"Shadow Albedo\",
+    2D) = \"gray\" {}\r\n\t//# END_IF\r\n\r\n\t//# ========================================================\r\n\r\n\t//#
+    Ramp Shading\r\n\t\t[TCP2MaterialKeywordEnumNoPrefix(Default,_,Crisp,TCP2_RAMP_CRISP,Bands,TCP2_RAMP_BANDS,Bands
+    Crisp,TCP2_RAMP_BANDS_CRISP,Texture,TCP2_RAMPTEXT)] _RampType (\"Ramp Type\",
+    Float) = 0\r\n\t//# IF_KEYWORD TCP2_RAMPTEXT\r\n\t\t[TCP2Gradient] _Ramp (\"Ramp
+    Texture (RGB)\", 2D) = \"gray\" {}\r\n\t\t_RampScale (\"Scale\", Float) = 1.0\r\n\t\t_RampOffset
+    (\"Offset\", Float) = 0.0\r\n\t//# ELSE\r\n\t\t[PowerSlider(0.415)] _RampThreshold
+    (\"Threshold\", Range(0.01,1)) = 0.75\r\n\t//# END_IF\r\n\t//# IF_KEYWORD !TCP2_RAMPTEXT
+    && !TCP2_RAMP_CRISP\r\n\t\t_RampSmoothing (\"Smoothing\", Range(0,1)) = 0.1\r\n\t//#
+    END_IF\r\n\t//# IF_KEYWORD TCP2_RAMP_BANDS || TCP2_RAMP_BANDS_CRISP\r\n\t\t[IntRange]
+    _RampBands (\"Bands Count\", Range(1,20)) = 4\r\n\t//# END_IF\r\n\t//# IF_KEYWORD
+    TCP2_RAMP_BANDS\r\n\t\t_RampBandsSmoothing (\"Bands Smoothing\", Range(0,1))
+    = 0.1\r\n\t//# END_IF\r\n\r\n\t//# ========================================================\r\n\r\n\t\t[TCP2HeaderToggle(_NORMALMAP)]
+    _UseNormalMap (\"Normal Mapping\", Float) = 0\r\n\t//# IF_KEYWORD _NORMALMAP\r\n\t\t_BumpMap
+    (\"Normal Map\", 2D) = \"bump\" {}\r\n\t\t_BumpScale (\"Scale\", Range(-1,1))
+    = 1\r\n\t//# END_IF\r\n\t//# ========================================================\r\n\r\n\t\t[TCP2HeaderToggle(TCP2_SPECULAR)]
+    _UseSpecular (\"Specular\", Float) = 0\r\n\t//# IF_KEYWORD TCP2_SPECULAR\r\n\t\t[TCP2MaterialKeywordEnumNoPrefix(GGX,_,Stylized,TCP2_SPECULAR_STYLIZED,Crisp,TCP2_SPECULAR_CRISP)]
+    _SpecularType (\"Type\", Float) = 0\r\n\t\t[TCP2ColorNoAlpha] [HDR] _SpecularColor
+    (\"Color\", Color) = (0.75,0.75,0.75,1)\r\n\t//# IF_KEYWORD TCP2_SPECULAR_STYLIZED
+    || TCP2_SPECULAR_CRISP\r\n\t\t[PowerSlider(5.0)] _SpecularToonSize (\"Size\",
+    Range(0.001,1)) = 0.25\r\n\t//# IF_KEYWORD TCP2_SPECULAR_STYLIZED\r\n\t\t_SpecularToonSmoothness
+    (\"Smoothing\", Range(0,1)) = 0.05\r\n\t//# END_IF\r\n\t//# ELSE\r\n\t\t_SpecularRoughness
+    (\"Roughness\", Range(0,1)) = 0.5\r\n\t//# END_IF\r\n\t//# IF_KEYWORD_DISABLE
+    !TCP2_MOBILE\r\n\t\t[Enum(Disabled,0,Albedo Alpha,1,Custom R,2,Custom G,3,Custom
+    B,4,Custom A,5)] _SpecularMapType (\"Specular Map#Specular Map (A)\", Float)
+    = 0\r\n\t//# END_IF_DISABLE\r\n\t//# IF_PROPERTY _SpecularMapType >= 2 || _UseMobileMode
+    == 1\r\n\t\t[NoScaleOffset] _SpecGlossMap (\"Specular Texture\", 2D) = \"white\"
+    {}\r\n\t//# END_IF\r\n\t//# END_IF\r\n\t//# ========================================================\r\n\r\n\t\t[TCP2HeaderToggle(_EMISSION)]
+    _UseEmission (\"Emission\", Float) = 0\r\n\t//# IF_KEYWORD _EMISSION\r\n\t//#
+    IF_KEYWORD_DISABLE !TCP2_MOBILE\r\n\t\t[Enum(No Texture,5,R,0,G,1,B,2,A,3,RGB,4)]
+    _EmissionChannel (\"Texture Channel\", Float) = 4\r\n\t//# END_IF_DISABLE\r\n\t//#
+    IF_PROPERTY _EmissionChannel < 5 || _UseMobileMode == 1\r\n\t\t_EmissionMap (\"Texture#Texture
+    (A)\", 2D) = \"white\" {}\r\n\t//# END_IF\r\n\t\t[TCP2ColorNoAlpha(HDR)] _EmissionColor
+    (\"Color\", Color) = (1,1,0,1)\r\n\t//# END_IF\r\n\t//# ========================================================\r\n\r\n\t\t[TCP2HeaderToggle(TCP2_RIM_LIGHTING)]
+    _UseRim (\"Rim Lighting\", Float) = 0\r\n\t//# IF_KEYWORD TCP2_RIM_LIGHTING\r\n\t\t[TCP2ColorNoAlpha]
+    [HDR] _RimColor (\"Color\", Color) = (0.8,0.8,0.8,0.5)\r\n\t\t_RimMin (\"Min\",
+    Range(0,2)) = 0.5\r\n\t\t_RimMax (\"Max\", Range(0,2)) = 1\r\n\t\t[Toggle(TCP2_RIM_LIGHTING_LIGHTMASK)]
+    _UseRimLightMask (\"Light-based Mask\", Float) = 1\r\n\t//# END_IF\r\n\t//# ========================================================\r\n\r\n\t\t[TCP2HeaderToggle(TCP2_MATCAP)]
+    _UseMatCap (\"MatCap\", Float) = 0\r\n\t//# IF_KEYWORD TCP2_MATCAP\r\n\t//# IF_KEYWORD_DISABLE
+    !TCP2_MOBILE\r\n\t\t[Enum(Additive,0,Replace,1)] _MatCapType (\"MatCap Blending\",
+    Float) = 0\r\n\t//# END_IF_DISABLE\r\n\t\t[NoScaleOffset] _MatCapTex (\"Texture\",
+    2D) = \"black\" {}\r\n\t\t[HDR] [TCP2ColorNoAlpha] _MatCapColor (\"Color\", Color)
+    = (1,1,1,1)\r\n\t\t[Toggle(TCP2_MATCAP_MASK)] _UseMatCapMask (\"Enable Mask\",
+    Float) = 0\r\n\t//# IF_KEYWORD TCP2_MATCAP_MASK\r\n\t\t[NoScaleOffset] _MatCapMask
+    (\"Mask Texture#Mask Texture (A)\", 2D) = \"black\" {}\r\n\t//# IF_KEYWORD_DISABLE
+    !TCP2_MOBILE\r\n\t\t[Enum(R,0,G,1,B,2,A,3)] _MatCapMaskChannel (\"Texture Channel\",
+    Float) = 0\r\n\t//# END_IF_DISABLE\r\n\t//# END_IF\r\n\t//# END_IF\r\n\t//# ========================================================\r\n\r\n\t//#
+    Global Illumination\r\n\t//# \r\n\r\n\t//# Indirect Diffuse\r\n\t\t_IndirectIntensity
+    (\"Strength\", Range(0,1)) = 1\r\n\t//# IF_PROPERTY _IndirectIntensity > 0\r\n\t\t[TCP2ToggleNoKeyword]
+    _SingleIndirectColor (\"Single Indirect Color\", Float) = 0\r\n\t//# END_IF\r\n\t//#
+    \r\n\r\n\t\t[TCP2HeaderToggle(TCP2_REFLECTIONS)] _UseReflections (\"Indirect
+    Specular (Environment Reflections)\", Float) = 0\r\n\t//# IF_KEYWORD TCP2_REFLECTIONS\r\n\t\t[TCP2ColorNoAlpha]
+    _ReflectionColor (\"Color\", Color) = (1,1,1,1)\r\n\t\t_ReflectionSmoothness
+    (\"Smoothness\", Range(0,1)) = 0.5\r\n\t//# IF_KEYWORD_DISABLE !TCP2_MOBILE\r\n\t\t[TCP2Enum(Disabled,0,Albedo
+    Alpha (Smoothness),1,Custom R (Smoothness),2,Custom G (Smoothness),3,Custom B
+    (Smoothness),4,Custom A (Smoothness),5,Albedo Alpha (Mask),6,Custom R (Mask),7,Custom
+    G (Mask),8,Custom B (Mask),9,Custom A (Mask),10)]\r\n\t\t_ReflectionMapType (\"Reflection
+    Map\", Float) = 0\r\n\t//# END_IF_DISABLE\r\n\t//# IF_PROPERTY (_ReflectionMapType
+    != 0 && _ReflectionMapType != 1 && _ReflectionMapType != 6) || _UseMobileMode
+    == 1\r\n\t\t[NoScaleOffset] _ReflectionTex (\"Reflection Texture#Reflection Texture
+    (A)\", 2D) = \"white\" {}\r\n\t//# END_IF\r\n\t\t[Toggle(TCP2_REFLECTIONS_FRESNEL)]
+    _UseFresnelReflections (\"Fresnel Reflections\", Float) = 1\r\n\t//# IF_KEYWORD
+    TCP2_REFLECTIONS_FRESNEL\r\n\t\t_FresnelMin (\"Fresnel Min\", Range(0,2)) = 0\r\n\t\t_FresnelMax
+    (\"Fresnel Max\", Range(0,2)) = 1.5\r\n\t//# END_IF\r\n\t//# END_IF\r\n\t//#
+    \r\n\r\n\t\t[TCP2HeaderToggle(TCP2_OCCLUSION)] _UseOcclusion (\"Occlusion\",
+    Float) = 0\r\n\t//# IF_KEYWORD TCP2_OCCLUSION\r\n\t\t_OcclusionStrength (\"Strength\",
+    Range(0.0, 1.0)) = 1.0\r\n\t//# IF_PROPERTY _OcclusionChannel >= 1 || _UseMobileMode
+    == 1\r\n\t\t[NoScaleOffset] _OcclusionMap (\"Texture#Texture (A)\", 2D) = \"white\"
+    {}\r\n\t//# END_IF\r\n\t//# IF_KEYWORD_DISABLE !TCP2_MOBILE\r\n\t\t[Enum(Albedo
+    Alpha,0,Custom R,1,Custom G,2,Custom B,3,Custom A,4)] _OcclusionChannel (\"Texture
+    Channel\", Float) = 0\r\n\t//# END_IF_DISABLE\r\n\t//# END_IF\r\n\t//# \r\n\r\n\t//#
+    ========================================================\r\n\r\n\t\t[TCP2HeaderToggle]
+    _UseOutline (\"Outline\", Float) = 0\r\n\t//# IF_PROPERTY _UseOutline > 0\r\n\t\t[HDR]
+    _OutlineColor (\"Color\", Color) = (0,0,0,1)\r\n\t\t[TCP2MaterialKeywordEnumNoPrefix(Disabled,_,Vertex
+    Shader,TCP2_OUTLINE_TEXTURED_VERTEX,Pixel Shader,TCP2_OUTLINE_TEXTURED_FRAGMENT)]
+    _OutlineTextureType (\"Texture\", Float) = 0\r\n\t//# IF_PROPERTY _OutlineTextureType
+    >= 1\r\n\t\t_OutlineTextureLOD (\"Texture LOD\", Range(0,8)) = 5\r\n\t//# END_IF\r\n\t//#
+    \r\n\t\t_OutlineWidth (\"Width\", Range(0,10)) = 1\r\n\t\t[TCP2MaterialKeywordEnumNoPrefix(Disabled,_,Constant,TCP2_OUTLINE_CONST_SIZE,Minimum,TCP2_OUTLINE_MIN_SIZE,Min
+    Max,TCP2_OUTLINE_MIN_MAX_SIZE)] _OutlinePixelSizeType (\"Pixel Size\", Float)
+    = 0\r\n\t//# IF_KEYWORD TCP2_OUTLINE_MIN_SIZE || TCP2_OUTLINE_MIN_MAX_SIZE\r\n\t\t_OutlineMinWidth
+    (\"Minimum Width (Pixels)\", Float) = 1\r\n\t//# END_IF\r\n\t//# IF_KEYWORD TCP2_OUTLINE_MIN_MAX_SIZE\r\n\t\t_OutlineMaxWidth
+    (\"Maximum Width (Pixels)\", Float) = 1\r\n\t//# END_IF\r\n\t//# \r\n\t\t[TCP2MaterialKeywordEnumNoPrefix(Normal,
+    _, Vertex Colors, TCP2_COLORS_AS_NORMALS, Tangents, TCP2_TANGENT_AS_NORMALS,
+    UV1, TCP2_UV1_AS_NORMALS, UV2, TCP2_UV2_AS_NORMALS, UV3, TCP2_UV3_AS_NORMALS,
+    UV4, TCP2_UV4_AS_NORMALS)]\r\n\t\t_NormalsSource (\"Outline Normals Source\",
+    Float) = 0\r\n\t//# IF_PROPERTY_DISABLE _NormalsSource > 2\r\n\t\t[TCP2MaterialKeywordEnumNoPrefix(Full
+    XYZ, TCP2_UV_NORMALS_FULL, Compressed XY, _, Compressed ZW, TCP2_UV_NORMALS_ZW)]\r\n\t\t_NormalsUVType
+    (\"UV Data Type\", Float) = 0\r\n\t//# END_IF_DISABLE\r\n\t//# \r\n\r\n\t//#
+    IF_URP\r\n\t\t[TCP2MaterialKeywordEnumNoPrefix(Disabled,_,Main Directional Light,TCP2_OUTLINE_LIGHTING_MAIN,All
+    Lights,TCP2_OUTLINE_LIGHTING_ALL,Indirect Only, TCP2_OUTLINE_LIGHTING_INDIRECT)]
+    _OutlineLightingTypeURP (\"Lighting\", Float) = 0\r\n\t//# ELSE\r\n\t\t[TCP2MaterialKeywordEnumNoPrefix(Disabled,_,Main
+    Directional Light,TCP2_OUTLINE_LIGHTING_MAIN,Indirect Only, TCP2_OUTLINE_LIGHTING_INDIRECT)]
+    _OutlineLightingType (\"Lighting\", Float) = 0\r\n\t//# END_IF\r\n\t//#\r\n\t//#
+    IF_KEYWORD TCP2_OUTLINE_LIGHTING_MAIN || TCP2_OUTLINE_LIGHTING_ALL || TCP2_OUTLINE_LIGHTING_INDIRECT\r\n\t//#
+    IF_KEYWORD TCP2_OUTLINE_LIGHTING_MAIN || TCP2_OUTLINE_LIGHTING_ALL\r\n\t\t_DirectIntensityOutline
+    (\"Direct Strength\", Range(0,1)) = 1\r\n\t//# END_IF\r\n\t\t_IndirectIntensityOutline
+    (\"Indirect Strength\", Range(0,1)) = 0\r\n\t//# END_IF\r\n\t//# END_IF\r\n\r\n\t//#
+    ========================================================\r\n\r\n\t\t[TCP2HeaderToggle(TCP2_CIRCLE_LIGHT)]
+    _UseCircleLight (\"Circle Light\", Float) = 0\r\n\t//# IF_KEYWORD TCP2_CIRCLE_LIGHT\r\n\t//#
+    Mode\r\n\t\t[TCP2ToggleNoKeyword] _CircleLightRealtimeOn (\"Realtime Light\",
+    Float) = 1\r\n\t\t[Enum(Circle Zone,0,Infinite World,1)] _CircleLightRangeMode
+    (\"Range Mode\", Float) = 0\r\n\t\t[Enum(Point From Center,0,Directional Sun,1)]
+    _CircleLightDirMode (\"Light Direction\", Float) = 0\r\n\t\t_CircleLightDirection
+    (\"Sun Direction (World XYZ)\", Vector) = (0,-1,0,0)\r\n\t//# Shape\r\n\t\t_CircleLightPosition
+    (\"Center (World XYZ)\", Vector) = (0,0,0,0)\r\n\t\t_CircleLightAxis (\"Axis
+    (World XYZ)\", Vector) = (0,1,0,0)\r\n\t\t[Enum(Sphere,0,Disc Cylinder,1)] _CircleLightShape
+    (\"Shape\", Float) = 0\r\n\t\t_CircleLightRadius (\"Radius\", Float) = 1\r\n\t\t[Enum(Smooth,0,Linear,1,Physical,2,Bands,3)]
+    _CircleLightFalloff (\"Falloff\", Float) = 0\r\n\t\t_CircleLightSoftness (\"Edge
+    Softness\", Range(0,1)) = 0.2\r\n\t\t[IntRange] _CircleLightBands (\"Bands Count\",
+    Range(1,10)) = 3\r\n\t\t[TCP2ToggleNoKeyword] _CircleLightInvert (\"Invert Mask\",
+    Float) = 0\r\n\t\t_CircleLightIsolation (\"Isolation (darken outside)\", Range(0,1))
+    = 0\r\n\t//# Diffuse\r\n\t\t[HDR] _CircleLightColor (\"Color\", Color) = (1,0.9,0.6,1)\r\n\t\t_CircleLightIntensity
+    (\"Intensity\", Range(0,10)) = 1\r\n\t\t_CircleLightAlbedo (\"Albedo Tint\",
+    Range(0,1)) = 1\r\n\t\t_CircleLightHeight (\"Light Height Offset\", Float) =
+    0\r\n\t\t_CircleLightNormalInfluence (\"Normal Influence\", Range(0,1)) = 0.5\r\n\t\t[TCP2ToggleNoKeyword]
+    _CircleLightToonDiffuse (\"Toon Diffuse\", Float) = 0\r\n\t\t_CircleLightRampThreshold
+    (\"Toon Threshold\", Range(0,1)) = 0.5\r\n\t\t_CircleLightRampSmoothing (\"Toon
+    Smoothing\", Range(0.001,1)) = 0.1\r\n\t//# Specular\r\n\t\t[Enum(Off,0,Smooth,1,Toon,2)]
+    _CircleLightSpecType (\"Specular Type\", Float) = 1\r\n\t\t[HDR] _CircleLightSpecColor
+    (\"Specular Color\", Color) = (1,1,1,1)\r\n\t\t_CircleLightSpecIntensity (\"Specular
+    Intensity\", Range(0,10)) = 1\r\n\t\t_CircleLightSpecGloss (\"Glossiness\", Range(0,1))
+    = 0.6\r\n\t\t_CircleLightSpecToonSize (\"Toon Size\", Range(0,1)) = 0.2\r\n\t\t_CircleLightSpecToonSmoothing
+    (\"Toon Smoothing\", Range(0.001,0.5)) = 0.02\r\n\t//# Rim\r\n\t\t[HDR] _CircleLightRimColor
+    (\"Rim Color\", Color) = (1,1,1,1)\r\n\t\t_CircleLightRimIntensity (\"Rim Intensity\",
+    Range(0,10)) = 0\r\n\t\t_CircleLightRimMin (\"Rim Min\", Range(0,1)) = 0.5\r\n\t\t_CircleLightRimMax
+    (\"Rim Max\", Range(0,1)) = 1\r\n\t//# Pulse\r\n\t\t_CircleLightPulseSpeed (\"Pulse
+    Speed\", Float) = 0\r\n\t\t_CircleLightPulseAmount (\"Pulse Amount\", Range(0,1))
+    = 0\r\n\t\t_CircleLightPulseRadius (\"Pulse affects Radius\", Range(0,1)) = 0\r\n\t//#
+    Baked (set per object by CircleLightBaked component)\r\n\t\t[HideInInspector]
+    _CircleLightUseBaked (\"Use Baked\", Float) = 0\r\n\t\t[HideInInspector] _CircleLightBakedUV
+    (\"Baked UV\", Float) = 0\r\n\t\t[HideInInspector] _CircleLightBakedHasSpec (\"Baked
+    Has Specular\", Float) = 0\r\n\t\t[HideInInspector][NoScaleOffset] _CircleLightBakedMap
+    (\"Baked Map\", 2D) = \"black\" {}\r\n\t//# END_IF\r\n\t//# ========================================================\r\n\r\n\t//#
+    Options\r\n\t\t[ToggleOff(_RECEIVE_SHADOWS_OFF)] _ReceiveShadowsOff (\"Receive
+    Shadows\", Float) = 1\r\n\r\n\t\t[HideInInspector] _RenderingMode (\"rendering
+    mode\", Float) = 0.0\r\n\t\t[HideInInspector] _SrcBlend (\"blending source\",
+    Float) = 1.0\r\n\t\t[HideInInspector] _DstBlend (\"blending destination\", Float)
+    = 0.0\r\n\t\t[HideInInspector] _UseMobileMode (\"Mobile mode\", Float) = 0\r\n\t}\r\n\r\n\t//================================================================================================================================\r\n\t//\r\n\t//
+    UNIVERSAL RENDER PIPELINE\r\n\t//\r\n\t//================================================================================================================================\r\n\r\n\tSubShader\r\n\t{\r\n\t\tTags\r\n\t\t{\r\n\t\t\t\"RenderPipeline\"
+    = \"UniversalPipeline\"\r\n\t\t\t\"IgnoreProjector\" = \"True\"\r\n\t\t\t\"RenderType\"
+    = \"Opaque\"\r\n\t\t\t\"Queue\" = \"Geometry\"\r\n\t\t}\r\n\r\n\t\tBlend [_SrcBlend]
+    [_DstBlend]\r\n\t\tZWrite [_ZWrite]\r\n\t\tCull [_Cull]\r\n\r\n\t\tHLSLINCLUDE\r\n\t\t\t#define
+    fixed half\r\n\t\t\t#define fixed2 half2\r\n\t\t\t#define fixed3 half3\r\n\t\t\t#define
+    fixed4 half4\r\n\r\n\t\t\t#define TCP2_HYBRID_URP\r\n\t\tENDHLSL\r\n\r\n\t\tPass\r\n\t\t{\r\n\t\t\tName
+    \"Main\"\r\n\t\t\tTags { \"LightMode\" = \"UniversalForward\" }\r\n\r\n\t\t\tHLSLPROGRAM\r\n\r\n\t\t\t//
+    Required to compile gles 2.0 with standard SRP library\r\n\t\t\t// All shaders
+    must be compiled with HLSLcc and currently only gles is not using HLSLcc by default\r\n\t\t\t#pragma
+    prefer_hlslcc gles\r\n\t\t\t#pragma exclude_renderers d3d11_9x\r\n\t\t\t#pragma
+    target 3.0\r\n\r\n\t\t\t#pragma vertex Vertex\r\n\t\t\t#pragma fragment Fragment\r\n\r\n\t\t\t#pragma
+    multi_compile_fog\r\n\t\t\t#pragma multi_compile_instancing\r\n\r\n\t\t\t// -------------------------------------\r\n\t\t\t//
+    Material keywords\r\n\t\t\t#pragma shader_feature_local _ _RECEIVE_SHADOWS_OFF\r\n\r\n\t\t\t//
+    -------------------------------------\r\n\t\t\t// Universal Render Pipeline keywords\r\n\t\t\t#pragma
+    multi_compile _ _MAIN_LIGHT_SHADOWS\r\n\t\t\t#pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE\r\n\t\t\t#pragma
+    multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS\r\n\t\t\t#pragma
+    multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS\r\n\t\t\t#pragma multi_compile_fragment
+    _ _SHADOWS_SOFT\r\n\t\t\t// URP 10:\r\n\t\t\t#pragma multi_compile _ _SCREEN_SPACE_OCCLUSION\r\n\t\t\t//
+    URP 12:\r\n\t\t\t#pragma multi_compile_fragment _ _DBUFFER_MRT1 _DBUFFER_MRT2
+    _DBUFFER_MRT3\r\n\t\t\t#pragma multi_compile_fragment _ _LIGHT_LAYERS\r\n\t\t\t#pragma
+    multi_compile_fragment _ _LIGHT_COOKIES\r\n\t\t\t//#pragma multi_compile _ _CLUSTERED_RENDERING\r\n\r\n\t\t\t//
+    -------------------------------------\r\n\t\t\t// Unity keywords\r\n\t\t\t#pragma
+    multi_compile_fragment _ LOD_FADE_CROSSFADE\r\n\r\n\t\t\t//--------------------------------------\r\n\t\t\t//
+    Toony Colors Pro 2 keywords\r\n\t\t\t#pragma shader_feature_local TCP2_MOBILE\r\n\t\t\t#pragma
+    shader_feature_local_fragment _ TCP2_RAMPTEXT TCP2_RAMP_CRISP TCP2_RAMP_BANDS
+    TCP2_RAMP_BANDS_CRISP\r\n\t\t\t#pragma shader_feature_local_fragment TCP2_SHADOW_LIGHT_COLOR\r\n\t\t\t#pragma
+    shader_feature_local_fragment TCP2_SHADOW_TEXTURE\r\n\t\t\t#pragma shader_feature_local_fragment
+    TCP2_SPECULAR\r\n\t\t\t#pragma shader_feature_local_fragment _ TCP2_SPECULAR_STYLIZED
+    TCP2_SPECULAR_CRISP\r\n\t\t\t#pragma shader_feature_local TCP2_RIM_LIGHTING\r\n\t\t\t#pragma
+    shader_feature_local TCP2_RIM_LIGHTING_LIGHTMASK\r\n\t\t\t#pragma shader_feature_local
+    TCP2_REFLECTIONS\r\n\t\t\t#pragma shader_feature_local TCP2_REFLECTIONS_FRESNEL\r\n\t\t\t#pragma
+    shader_feature_local TCP2_MATCAP\r\n\t\t\t#pragma shader_feature_local_fragment
+    TCP2_MATCAP_MASK\r\n\t\t\t#pragma shader_feature_local_fragment TCP2_OCCLUSION\r\n\t\t\t#pragma
+    shader_feature_local _NORMALMAP\r\n\t\t\t#pragma shader_feature_local_fragment
+    _ALPHATEST_ON\r\n\t\t\t#pragma shader_feature_local_fragment _EMISSION\r\n\r\n\t\t\t//
+    This is using an existing keyword to separate fade/transparent behaviors\r\n\t\t\t#pragma
+    shader_feature_local_fragment _ _ALPHAPREMULTIPLY_ON\r\n\r\n\t\t\t#include \"TCP2
+    Hybrid 2 Include.cginc\"\r\n\r\n\t\t\tENDHLSL\r\n\t\t}\r\n\r\n\t\t//--------------------------------------------------------------------------------------------------------------------------------\r\n\r\n\t\tPass\r\n\t\t{\r\n\t\t\tName
+    \"ShadowCaster\"\r\n\t\t\tTags { \"LightMode\" = \"ShadowCaster\" }\r\n\r\n\t\t\tZWrite
+    On\r\n\t\t\tZTest LEqual\r\n\t\t\tCull [_Cull]\r\n\r\n\t\t\tHLSLPROGRAM\r\n\t\t\t//
+    Required to compile gles 2.0 with standard srp library\r\n\t\t\t#pragma prefer_hlslcc
+    gles\r\n\t\t\t#pragma exclude_renderers d3d11_9x\r\n\t\t\t#pragma target 2.0\r\n\r\n\t\t\t#pragma
+    vertex ShadowPassVertex\r\n\t\t\t#pragma fragment ShadowPassFragment\r\n\r\n\t\t\t#pragma
+    multi_compile_instancing\r\n\t\t\t#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW\r\n\t\t\t#pragma
+    multi_compile_fragment _ LOD_FADE_CROSSFADE\r\n\r\n\t\t\t#pragma shader_feature_local_fragment
+    _ALPHATEST_ON\r\n\r\n\t\t\t#define SHADOW_CASTER_PASS\r\n\t\t\t#include \"TCP2
+    Hybrid 2 Include.cginc\"\r\n\r\n\t\t\tfloat3 _LightDirection;\r\n\t\t\tfloat3
+    _LightPosition;\r\n\r\n\t\t\tstruct Attributes_Shadow\r\n\t\t\t{\r\n\t\t\t\tfloat4
+    positionOS   : POSITION;\r\n\t\t\t\tfloat3 normalOS     : NORMAL;\r\n\t\t\t\tfloat2
+    texcoord     : TEXCOORD0;\r\n\t\t\t\tUNITY_VERTEX_INPUT_INSTANCE_ID\r\n\t\t\t};\r\n\r\n\t\t\tstruct
+    Varyings_Shadow\r\n\t\t\t{\r\n\t\t\t\tfloat2 uv           : TEXCOORD0;\r\n\t\t\t\tfloat4
+    positionCS   : SV_POSITION;\r\n\t\t\t};\r\n\r\n\t\t\tfloat4 GetShadowPositionHClip(Attributes_Shadow
+    input)\r\n\t\t\t{\r\n\t\t\t\tfloat3 positionWS = TransformObjectToWorld(input.positionOS.xyz);\r\n\t\t\t\tfloat3
+    normalWS = TransformObjectToWorldNormal(input.normalOS);\r\n\r\n\t\t\t\t#if _CASTING_PUNCTUAL_LIGHT_SHADOW\r\n\t\t\t\t\tfloat3
+    lightDirectionWS = normalize(_LightPosition - positionWS);\r\n\t\t\t\t#else\r\n\t\t\t\t\tfloat3
+    lightDirectionWS = _LightDirection;\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\tfloat4 positionCS
+    = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS));\r\n\r\n\t\t\t\t#if
+    UNITY_REVERSED_Z\r\n\t\t\t\t\tpositionCS.z = min(positionCS.z, UNITY_NEAR_CLIP_VALUE);\r\n\t\t\t\t#else\r\n\t\t\t\t\tpositionCS.z
+    = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\treturn
+    positionCS;\r\n\t\t\t}\r\n\r\n\t\t\tVaryings_Shadow ShadowPassVertex(Attributes_Shadow
+    input)\r\n\t\t\t{\r\n\t\t\t\tVaryings_Shadow output = (Varyings_Shadow)0;\r\n\t\t\t\tUNITY_SETUP_INSTANCE_ID(input);\r\n\r\n\t\t\t\toutput.uv
+    = TRANSFORM_TEX(input.texcoord, _BaseMap);\r\n\t\t\t\toutput.positionCS = GetShadowPositionHClip(input);\r\n\t\t\t\treturn
+    output;\r\n\t\t\t}\r\n\r\n\t\t\thalf4 ShadowPassFragment(Varyings_Shadow input)
+    : SV_TARGET\r\n\t\t\t{\r\n\t\t\t\t#if defined(_ALPHATEST_ON)\r\n\t\t\t\t\thalf4
+    albedo = tex2D(_BaseMap, input.uv.xy).rgba;\r\n\t\t\t\t\talbedo.rgb *= _BaseColor.rgb;\r\n\t\t\t\t\thalf
+    alpha = albedo.a * _BaseColor.a;\r\n\t\t\t\t\tclip(alpha - _Cutoff);\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\t#if
+    defined(LOD_FADE_CROSSFADE)\r\n\t\t\t\t\tconst float dither = Dither4x4(input.positionCS.xy);\r\n\t\t\t\t\tconst
+    float ditherThreshold = unity_LODFade.x - CopySign(dither, unity_LODFade.x);\r\n\t\t\t\t\tclip(ditherThreshold);\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\treturn
+    0;\r\n\t\t\t}\r\n\r\n\t\t\tENDHLSL\r\n\t\t}\r\n\r\n\t\t//--------------------------------------------------------------------------------------------------------------------------------\r\n\r\n\t\tPass\r\n\t\t{\r\n\t\t\tName
+    \"DepthOnly\"\r\n\t\t\tTags { \"LightMode\" = \"DepthOnly\" }\r\n\r\n\t\t\tZWrite
+    On\r\n\t\t\tColorMask 0\r\n\t\t\tCull [_Cull]\r\n\r\n\t\t\tHLSLPROGRAM\r\n\r\n\t\t\t//
+    Required to compile gles 2.0 with standard srp library\r\n\t\t\t#pragma prefer_hlslcc
+    gles\r\n\t\t\t#pragma exclude_renderers d3d11_9x\r\n\t\t\t#pragma target 2.0\r\n\r\n\t\t\t#pragma
+    vertex DepthOnlyVertex\r\n\t\t\t#pragma fragment DepthOnlyFragment\r\n\r\n\t\t\t#pragma
+    multi_compile_instancing\r\n\t\t\t#pragma multi_compile_fragment _ LOD_FADE_CROSSFADE\r\n\r\n\t\t\t#pragma
+    shader_feature_local_fragment _ALPHATEST_ON\r\n\r\n\t\t\t#include \"TCP2 Hybrid
+    2 Include.cginc\"\r\n\r\n\t\t\tstruct Attributes_Depth\r\n\t\t\t{\r\n\t\t\t\tfloat4
+    position     : POSITION;\r\n\t\t\t\tfloat2 texcoord     : TEXCOORD0;\r\n\t\t\t\tUNITY_VERTEX_INPUT_INSTANCE_ID\r\n\t\t\t};\r\n\r\n\t\t\tstruct
+    Varyings_Depth\r\n\t\t\t{\r\n\t\t\t\tfloat2 uv           : TEXCOORD0;\r\n\t\t\t\tfloat4
+    positionCS   : SV_POSITION;\r\n\t\t\t\tUNITY_VERTEX_INPUT_INSTANCE_ID\r\n\t\t\t\tUNITY_VERTEX_OUTPUT_STEREO\r\n\t\t\t};\r\n\r\n\t\t\tVaryings_Depth
+    DepthOnlyVertex(Attributes_Depth input)\r\n\t\t\t{\r\n\t\t\t\tVaryings_Depth
+    output = (Varyings_Depth)0;\r\n\t\t\t\tUNITY_SETUP_INSTANCE_ID(input);\r\n\t\t\t\tUNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);\r\n\r\n\t\t\t\toutput.uv
+    = TRANSFORM_TEX(input.texcoord, _BaseMap);\r\n\t\t\t\toutput.positionCS = TransformObjectToHClip(input.position.xyz);\r\n\t\t\t\treturn
+    output;\r\n\t\t\t}\r\n\r\n\t\t\thalf4 DepthOnlyFragment(Varyings_Depth input)
+    : SV_TARGET\r\n\t\t\t{\r\n\t\t\t\tUNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);\r\n\r\n\t\t\t\t#if
+    defined(LOD_FADE_CROSSFADE)\r\n\t\t\t\t\tconst float dither = Dither4x4(input.positionCS.xy);\r\n\t\t\t\t\tconst
+    float ditherThreshold = unity_LODFade.x - CopySign(dither, unity_LODFade.x);\r\n\t\t\t\t\tclip(ditherThreshold);\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\thalf4
+    albedo = tex2D(_BaseMap, input.uv.xy).rgba;\r\n\t\t\t\talbedo.rgb *= _BaseColor.rgb;\r\n\t\t\t\thalf
+    alpha = albedo.a * _BaseColor.a;\r\n\r\n\t\t\t\t#if defined(_ALPHATEST_ON)\r\n\t\t\t\t\tclip(alpha
+    - _Cutoff);\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\treturn 0;\r\n\t\t\t}\r\n\r\n\t\t\tENDHLSL\r\n\t\t}\r\n\r\n\t\t//--------------------------------------------------------------------------------------------------------------------------------\r\n\r\n\t\tPass\r\n\t\t{\r\n\t\t\tName
+    \"DepthNormals\"\r\n\t\t\tTags { \"LightMode\" = \"DepthNormals\" }\r\n\r\n\t\t\tZWrite
+    On\r\n\t\t\tCull [_Cull]\r\n\r\n\t\t\tHLSLPROGRAM\r\n\r\n\t\t\t// Required to
+    compile gles 2.0 with stanard srp library\r\n\t\t\t#pragma prefer_hlslcc gles\r\n\t\t\t#pragma
+    exclude_renderers d3d11_9x\r\n\t\t\t#pragma target 2.0\r\n\r\n\t\t\t#pragma vertex
+    DepthNormalsVertex\r\n\t\t\t#pragma fragment DepthNormalsFragment\r\n\r\n\t\t\t#pragma
+    multi_compile_instancing\r\n\t\t\t#pragma multi_compile_fragment _ LOD_FADE_CROSSFADE\r\n\r\n\t\t\t#pragma
+    shader_feature_local_fragment _ALPHATEST_ON\r\n\r\n\t\t\t#define DEPTH_NORMALS_PASS\r\n\t\t\t#include
+    \"TCP2 Hybrid 2 Include.cginc\"\r\n\r\n\t\t\tstruct Attributes_Depth\r\n\t\t\t{\r\n\t\t\t\tfloat4
+    position     : POSITION;\r\n\t\t\t\tfloat2 texcoord     : TEXCOORD0;\r\n\t\t\t\tfloat3
+    normal       : NORMAL;\r\n\t\t\t\tUNITY_VERTEX_INPUT_INSTANCE_ID\r\n\t\t\t};\r\n\r\n\t\t\tstruct
+    Varyings_Depth\r\n\t\t\t{\r\n\t\t\t\tfloat2 uv           : TEXCOORD0;\r\n\t\t\t\tfloat4
+    positionCS   : SV_POSITION;\r\n\t\t\t\tfloat3 normalWS     : TEXCOORD1;\r\n\t\t\t\tUNITY_VERTEX_INPUT_INSTANCE_ID\r\n\t\t\t\tUNITY_VERTEX_OUTPUT_STEREO\r\n\t\t\t};\r\n\r\n\t\t\tVaryings_Depth
+    DepthNormalsVertex(Attributes_Depth input)\r\n\t\t\t{\r\n\t\t\t\tVaryings_Depth
+    output = (Varyings_Depth)0;\r\n\t\t\t\tUNITY_SETUP_INSTANCE_ID(input);\r\n\t\t\t\tUNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);\r\n\r\n\t\t\t\toutput.uv
+    = TRANSFORM_TEX(input.texcoord, _BaseMap);\r\n\t\t\t\toutput.positionCS = TransformObjectToHClip(input.position.xyz);\r\n\t\t\t\tfloat3
+    normalWS = TransformObjectToWorldNormal(input.normal);\r\n\t\t\t\toutput.normalWS
+    = NormalizeNormalPerVertex(normalWS);\r\n\t\t\t\treturn output;\r\n\t\t\t}\r\n\r\n\t\t\thalf4
+    DepthNormalsFragment(Varyings_Depth input) : SV_TARGET\r\n\t\t\t{\r\n\t\t\t\tUNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);\r\n\r\n\t\t\t\t#if
+    defined(LOD_FADE_CROSSFADE)\r\n\t\t\t\t\tconst float dither = Dither4x4(input.positionCS.xy);\r\n\t\t\t\t\tconst
+    float ditherThreshold = unity_LODFade.x - CopySign(dither, unity_LODFade.x);\r\n\t\t\t\t\tclip(ditherThreshold);\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\thalf4
+    albedo = tex2D(_BaseMap, input.uv.xy).rgba;\r\n\t\t\t\thalf alpha = albedo.a
+    * _BaseColor.a;\r\n\r\n\t\t\t\t#if defined(_ALPHATEST_ON)\r\n\t\t\t\t\tclip(alpha
+    - _Cutoff);\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\treturn float4(PackNormalOctRectEncode(TransformWorldToViewDir(input.normalWS,
+    true)), 0.0, 0.0);\r\n\t\t\t}\r\n\r\n\t\t\tENDHLSL\r\n\t\t}\r\n\r\n\t\t//--------------------------------------------------------------------------------------------------------------------------------\r\n\t\t\r\n\t\tPass\r\n\t\t{\r\n\t\t\tName
+    \"Meta\"\r\n\t\t\tTags { \"LightMode\"=\"Meta\" }\r\n\t\t\t\r\n\t\t\tCull Off\r\n\r\n\t\t\tHLSLPROGRAM\r\n\t\t\t//
+    Required to compile gles 2.0 with standard SRP library\r\n\t\t\t// All shaders
+    must be compiled with HLSLcc and currently only gles is not using HLSLcc by default\r\n\t\t\t#pragma
+    prefer_hlslcc gles\r\n\t\t\t#pragma exclude_renderers d3d11_9x\r\n\t\t\t#pragma
+    target 3.0\r\n\r\n\t\t\t#pragma vertex Vertex\r\n\t\t\t#pragma fragment Fragment\r\n\r\n\t\t\t//--------------------------------------\r\n\t\t\t//
+    Toony Colors Pro 2 keywords\r\n\t\t\t#pragma shader_feature_local TCP2_MOBILE\r\n\t\t\t#pragma
+    shader_feature_local_fragment TCP2_SPECULAR\r\n\t\t\t#pragma shader_feature_local_fragment
+    _ALPHATEST_ON\r\n\t\t\t#pragma shader_feature_local_fragment _EMISSION\r\n\r\n\t\t\t#undef
+    UNITY_SHOULD_SAMPLE_SH\r\n\t\t\t#define UNITY_SHOULD_SAMPLE_SH 0\r\n\r\n\t\t\t#ifndef
+    UNITY_PASS_META\r\n\t\t\t\t#define UNITY_PASS_META\r\n\t\t\t#endif\r\n\r\n\t\t\t#include
+    \"Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl\"\r\n\t\t\t#include
+    \"Packages/com.unity.render-pipelines.universal/ShaderLibrary/MetaInput.hlsl\"\r\n\t\t\t#include
+    \"TCP2 Hybrid 2 Include.cginc\"\r\n\r\n\t\t\tENDHLSL\r\n\t\t}\r\n\t\t\r\n\t\t//--------------------------------------------------------------------------------------------------------------------------------\r\n\t\t\r\n\t\t//--------------------------------------------------------------------------------------------------------------------------------\r\n\r\n\t\t//
+    Circle Light (custom)\r\n\t\t// URP: add a \"Render Objects\" renderer feature
+    (Event: AfterRenderingOpaques, LightMode Tags: CircleLight)\r\n\t\tPass\r\n\t\t{\r\n\t\t\tName
+    \"CircleLight\"\r\n\t\t\tTags { \"LightMode\" = \"CircleLight\" }\r\n\r\n\t\t\tBlend
+    One SrcAlpha\r\n\t\t\tZWrite Off\r\n\t\t\tZTest LEqual\r\n\t\t\tCull [_Cull]\r\n\r\n\t\t\tHLSLPROGRAM\r\n\t\t\t#pragma
+    prefer_hlslcc gles\r\n\t\t\t#pragma exclude_renderers d3d11_9x\r\n\t\t\t#pragma
+    target 3.0\r\n\r\n\t\t\t#pragma vertex CircleLightVertex\r\n\t\t\t#pragma fragment
+    CircleLightFragment\r\n\r\n\t\t\t#pragma multi_compile_instancing\r\n\t\t\t#pragma
+    shader_feature_local TCP2_CIRCLE_LIGHT\r\n\t\t\t#pragma shader_feature_local_fragment
+    _ALPHATEST_ON\r\n\r\n\t\t\t#include \"Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl\"\r\n\r\n\t\t\tTEXTURE2D(_BaseMap);\r\n\t\t\tSAMPLER(sampler_BaseMap);\r\n\t\t\tTEXTURE2D(_CircleLightBakedMap);\r\n\t\t\tSAMPLER(sampler_CircleLightBakedMap);\r\n\t\t\tfloat4
+    _BaseMap_ST;\r\n\t\t\tfloat4 _BaseColor;\r\n\t\t\tfloat  _Cutoff;\r\n\r\n\t\t\t#define
+    CIRCLE_LIGHT_MAX 8\r\n\t\t\t#ifndef CIRCLE_VIEW_POS\r\n\t\t\t\t#define CIRCLE_VIEW_POS
+    _WorldSpaceCameraPos.xyz\r\n\t\t\t#endif\r\n\t\t\tfloat4 _CircleLightPosition;\r\n\t\t\tfloat4
+    _CircleLightPositions[CIRCLE_LIGHT_MAX];\r\n\t\t\tfloat  _CircleLightCount;\r\n\t\t\tfloat 
+    _CircleLightRealtimeOn;\r\n\t\t\tfloat  _CircleLightUseBaked;\r\n\t\t\tfloat 
+    _CircleLightBakedUV;\r\n\t\t\tfloat  _CircleLightBakedHasSpec;\r\n\t\t\tfloat4
+    _CircleLightAxis;\r\n\t\t\tfloat  _CircleLightRangeMode;\r\n\t\t\tfloat  _CircleLightDirMode;\r\n\t\t\tfloat4
+    _CircleLightDirection;\r\n\t\t\tfloat  _CircleLightShape;\r\n\t\t\tfloat  _CircleLightRadius;\r\n\t\t\tfloat 
+    _CircleLightFalloff;\r\n\t\t\tfloat  _CircleLightSoftness;\r\n\t\t\tfloat  _CircleLightBands;\r\n\t\t\tfloat 
+    _CircleLightInvert;\r\n\t\t\tfloat  _CircleLightIsolation;\r\n\t\t\tfloat4 _CircleLightColor;\r\n\t\t\tfloat 
+    _CircleLightIntensity;\r\n\t\t\tfloat  _CircleLightAlbedo;\r\n\t\t\tfloat  _CircleLightHeight;\r\n\t\t\tfloat 
+    _CircleLightNormalInfluence;\r\n\t\t\tfloat  _CircleLightToonDiffuse;\r\n\t\t\tfloat 
+    _CircleLightRampThreshold;\r\n\t\t\tfloat  _CircleLightRampSmoothing;\r\n\t\t\tfloat 
+    _CircleLightSpecType;\r\n\t\t\tfloat4 _CircleLightSpecColor;\r\n\t\t\tfloat 
+    _CircleLightSpecIntensity;\r\n\t\t\tfloat  _CircleLightSpecGloss;\r\n\t\t\tfloat 
+    _CircleLightSpecToonSize;\r\n\t\t\tfloat  _CircleLightSpecToonSmoothing;\r\n\t\t\tfloat4
+    _CircleLightRimColor;\r\n\t\t\tfloat  _CircleLightRimIntensity;\r\n\t\t\tfloat 
+    _CircleLightRimMin;\r\n\t\t\tfloat  _CircleLightRimMax;\r\n\t\t\tfloat  _CircleLightPulseSpeed;\r\n\t\t\tfloat 
+    _CircleLightPulseAmount;\r\n\t\t\tfloat  _CircleLightPulseRadius;\r\n\r\n\t\t\tvoid
+    CircleLightOne(float3 center, float3 positionWS, float3 N, float3 V, float3 axis,
+    float pulse,\r\n\t\t\t                    inout float3 diffuse, inout float3
+    specRim, inout float maxMask)\r\n\t\t\t{\r\n\t\t\t\t// distance (sphere or disc/cylinder
+    around the axis)\r\n\t\t\t\tfloat3 d       = positionWS - center;\r\n\t\t\t\tfloat3
+    dPlanar = d - axis * dot(d, axis);\r\n\t\t\t\tfloat  dist    = lerp(length(d),
+    length(dPlanar), _CircleLightShape);\r\n\t\t\t\tfloat  radius  = max(_CircleLightRadius
+    * lerp(1.0, pulse, _CircleLightPulseRadius), 0.0001);\r\n\t\t\t\tfloat  x      
+    = saturate(dist / radius);   // 0 = center, 1 = edge\r\n\r\n\t\t\t\tfloat mask;\r\n\t\t\t\tif
+    (_CircleLightFalloff < 0.5)        // Smooth\r\n\t\t\t\t{\r\n\t\t\t\t\tfloat
+    soft = max(_CircleLightSoftness, 0.0001);\r\n\t\t\t\t\tmask = 1.0 - smoothstep(1.0
+    - soft, 1.0, x);\r\n\t\t\t\t}\r\n\t\t\t\telse if (_CircleLightFalloff < 1.5)  
+    // Linear\r\n\t\t\t\t{\r\n\t\t\t\t\tmask = 1.0 - x;\r\n\t\t\t\t}\r\n\t\t\t\telse
+    if (_CircleLightFalloff < 2.5)   // Physical\r\n\t\t\t\t{\r\n\t\t\t\t\tmask =
+    saturate(1.0 - x * x);\r\n\t\t\t\t\tmask *= mask;\r\n\t\t\t\t}\r\n\t\t\t\telse                                 
+    // Bands\r\n\t\t\t\t{\r\n\t\t\t\t\tfloat bands = max(_CircleLightBands, 1.0);\r\n\t\t\t\t\tmask
+    = ceil((1.0 - x) * bands) / bands;\r\n\t\t\t\t}\r\n\t\t\t\tmask = lerp(mask,
+    1.0 - mask, _CircleLightInvert);\r\n\t\t\t\tmask = lerp(mask, 1.0, _CircleLightRangeMode);  
+    // Infinite World\r\n\r\n\t\t\t\t// light direction\r\n\t\t\t\tfloat3 lightPos
+    = center + axis * _CircleLightHeight;\r\n\t\t\t\tfloat3 L = lightPos - positionWS;\r\n\t\t\t\tL
+    = dot(L, L) > 1e-8 ? normalize(L) : axis;\r\n\t\t\t\tfloat3 sunDir = _CircleLightDirection.xyz;\r\n\t\t\t\tsunDir
+    = dot(sunDir, sunDir) > 1e-6 ? -normalize(sunDir) : axis;\r\n\t\t\t\tL = _CircleLightDirMode
+    > 0.5 ? sunDir : L;\r\n\t\t\t\tfloat ndl = dot(N, L);\r\n\r\n\t\t\t\t// diffuse\r\n\t\t\t\tfloat
+    diff = saturate(ndl);\r\n\t\t\t\tif (_CircleLightToonDiffuse > 0.5)\r\n\t\t\t\t{\r\n\t\t\t\t\tfloat
+    h = _CircleLightRampSmoothing * 0.5;\r\n\t\t\t\t\tdiff = smoothstep(_CircleLightRampThreshold
+    - h, _CircleLightRampThreshold + h, ndl * 0.5 + 0.5);\r\n\t\t\t\t}\r\n\t\t\t\tfloat
+    diffTerm = lerp(1.0, diff, _CircleLightNormalInfluence);\r\n\t\t\t\tdiffuse +=
+    _CircleLightColor.rgb * _CircleLightIntensity * pulse * diffTerm * mask;\r\n\r\n\t\t\t\t//
+    specular\r\n\t\t\t\tif (_CircleLightSpecType > 0.5)\r\n\t\t\t\t{\r\n\t\t\t\t\tfloat3
+    H   = normalize(L + V);\r\n\t\t\t\t\tfloat  ndh = saturate(dot(N, H));\r\n\t\t\t\t\tfloat 
+    spec;\r\n\t\t\t\t\tif (_CircleLightSpecType < 1.5)   // Smooth (Blinn-Phong)\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\tfloat
+    power = exp2(_CircleLightSpecGloss * 10.0 + 1.0);\r\n\t\t\t\t\t\tspec = pow(ndh,
+    power);\r\n\t\t\t\t\t}\r\n\t\t\t\t\telse                               // Toon\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\tfloat
+    t = 1.0 - _CircleLightSpecToonSize * _CircleLightSpecToonSize;\r\n\t\t\t\t\t\tfloat
+    s = _CircleLightSpecToonSmoothing;\r\n\t\t\t\t\t\tspec = smoothstep(t - s, t
+    + s, ndh);\r\n\t\t\t\t\t}\r\n\t\t\t\t\tspec *= saturate(ndl * 4.0);\r\n\t\t\t\t\tspecRim
+    += _CircleLightSpecColor.rgb * _CircleLightSpecIntensity * pulse * spec * mask;\r\n\t\t\t\t}\r\n\r\n\t\t\t\t//
+    rim\r\n\t\t\t\tfloat rim = smoothstep(_CircleLightRimMin, _CircleLightRimMax,
+    1.0 - saturate(dot(N, V)));\r\n\t\t\t\tspecRim += _CircleLightRimColor.rgb *
+    _CircleLightRimIntensity * pulse * rim * mask;\r\n\r\n\t\t\t\tmaxMask = max(maxMask,
+    mask);\r\n\t\t\t}\r\n\r\n\t\t\t// diffuse = albedo-tinted light, specRim = view
+    dependent part, keep = how much of the base shading is kept\r\n\t\t\tvoid CircleLightAll(float3
+    positionWS, float3 normalWS, float3 albedo,\r\n\t\t\t                    out
+    float3 diffuse, out float3 specRim, out float keep)\r\n\t\t\t{\r\n\t\t\t\tfloat3
+    axis = _CircleLightAxis.xyz;\r\n\t\t\t\taxis = dot(axis, axis) > 1e-6 ? normalize(axis)
+    : float3(0, 1, 0);\r\n\t\t\t\tfloat  pulse = 1.0 + sin(_Time.y * _CircleLightPulseSpeed
+    * 6.2831853) * _CircleLightPulseAmount;\r\n\t\t\t\tfloat3 N = normalize(normalWS);\r\n\t\t\t\tfloat3
+    V = normalize(CIRCLE_VIEW_POS - positionWS);\r\n\r\n\t\t\t\tdiffuse = 0;\r\n\t\t\t\tspecRim
+    = 0;\r\n\t\t\t\tfloat maxMask = 0;\r\n\r\n\t\t\t\tint count = (int)round(_CircleLightCount);\r\n\t\t\t\tif
+    (count <= 0)\r\n\t\t\t\t{\r\n\t\t\t\t\tCircleLightOne(_CircleLightPosition.xyz,
+    positionWS, N, V, axis, pulse, diffuse, specRim, maxMask);\r\n\t\t\t\t}\r\n\t\t\t\telse\r\n\t\t\t\t{\r\n\t\t\t\t\t[loop]\r\n\t\t\t\t\tfor
+    (int i = 0; i < CIRCLE_LIGHT_MAX; i++)\r\n\t\t\t\t\t{\r\n\t\t\t\t\t\tif (i >=
+    count) break;\r\n\t\t\t\t\t\tCircleLightOne(_CircleLightPositions[i].xyz, positionWS,
+    N, V, axis, pulse, diffuse, specRim, maxMask);\r\n\t\t\t\t\t}\r\n\t\t\t\t}\r\n\r\n\t\t\t\tdiffuse
+    *= lerp(float3(1, 1, 1), albedo, _CircleLightAlbedo);\r\n\t\t\t\tdiffuse = max(diffuse,
+    0);\r\n\t\t\t\tspecRim = max(specRim, 0);\r\n\t\t\t\tkeep = lerp(1.0, saturate(maxMask),
+    _CircleLightIsolation);\r\n\t\t\t}\r\n\r\n\t\t\tstruct Attributes_Circle\r\n\t\t\t{\r\n\t\t\t\tfloat4
+    positionOS : POSITION;\r\n\t\t\t\tfloat3 normalOS   : NORMAL;\r\n\t\t\t\tfloat2
+    texcoord   : TEXCOORD0;\r\n\t\t\t\tfloat2 texcoord1  : TEXCOORD1;\r\n\t\t\t\tUNITY_VERTEX_INPUT_INSTANCE_ID\r\n\t\t\t};\r\n\r\n\t\t\tstruct
+    Varyings_Circle\r\n\t\t\t{\r\n\t\t\t\tfloat4 positionCS : SV_POSITION;\r\n\t\t\t\tfloat2
+    uv         : TEXCOORD0;\r\n\t\t\t\tfloat3 positionWS : TEXCOORD1;\r\n\t\t\t\tfloat3
+    normalWS   : TEXCOORD2;\r\n\t\t\t\tfloat2 uvBaked    : TEXCOORD3;\r\n\t\t\t\tUNITY_VERTEX_OUTPUT_STEREO\r\n\t\t\t};\r\n\r\n\t\t\tVaryings_Circle
+    CircleLightVertex(Attributes_Circle input)\r\n\t\t\t{\r\n\t\t\t\tVaryings_Circle
+    output = (Varyings_Circle)0;\r\n\t\t\t\tUNITY_SETUP_INSTANCE_ID(input);\r\n\t\t\t\tUNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);\r\n\r\n\t\t\t\t#if
+    defined(TCP2_CIRCLE_LIGHT)\r\n\t\t\t\t\toutput.positionWS = TransformObjectToWorld(input.positionOS.xyz);\r\n\t\t\t\t\toutput.positionCS
+    = TransformWorldToHClip(output.positionWS);\r\n\t\t\t\t\toutput.normalWS   =
+    TransformObjectToWorldNormal(input.normalOS);\r\n\t\t\t\t\toutput.uv        
+    = TRANSFORM_TEX(input.texcoord, _BaseMap);\r\n\t\t\t\t\toutput.uvBaked    = _CircleLightBakedUV
+    > 0.5 ? input.texcoord1 : input.texcoord;\r\n\t\t\t\t#else\r\n\t\t\t\t\t// feature
+    disabled: push vertices outside clip space, nothing is drawn\r\n\t\t\t\t\toutput.positionCS
+    = float4(2, 2, 2, 1);\r\n\t\t\t\t#endif\r\n\t\t\t\treturn output;\r\n\t\t\t}\r\n\r\n\t\t\thalf4
+    CircleLightFragment(Varyings_Circle input) : SV_Target\r\n\t\t\t{\r\n\t\t\t\tUNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);\r\n\r\n\t\t\t\tfloat4
+    albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;\r\n\t\t\t\t#if
+    defined(_ALPHATEST_ON)\r\n\t\t\t\t\tclip(albedo.a - _Cutoff);\r\n\t\t\t\t#endif\r\n\r\n\t\t\t\tfloat3
+    diff, specRim;\r\n\t\t\t\tfloat keep;\r\n\t\t\t\tCircleLightAll(input.positionWS,
+    input.normalWS, albedo.rgb, diff, specRim, keep);\r\n\r\n\t\t\t\tfloat rt = _CircleLightRealtimeOn;\r\n\t\t\t\tfloat3
+    color = (diff + specRim) * rt;\r\n\t\t\t\tkeep = lerp(1.0, keep, rt);\r\n\r\n\t\t\t\tif
+    (_CircleLightUseBaked > 0.5)\r\n\t\t\t\t{\r\n\t\t\t\t\tfloat4 baked = SAMPLE_TEXTURE2D(_CircleLightBakedMap,
+    sampler_CircleLightBakedMap, input.uvBaked);\r\n\t\t\t\t\tcolor = baked.rgb +
+    specRim * rt * (1.0 - _CircleLightBakedHasSpec);\r\n\t\t\t\t\tkeep = baked.a;\r\n\t\t\t\t}\r\n\t\t\t\treturn
+    half4(color, keep);\r\n\t\t\t}\r\n\t\t\tENDHLSL\r\n\t\t}\r\n\r\n\t\t//--------------------------------------------------------------------------------------------------------------------------------\r\n\r\n\t\t//
+    Depth prepass\r\n\t\t// UsePass \"Universal Render Pipeline/Lit/DepthOnly\"\r\n\t}\r\n\r\n\r\n\tFallBack
+    \"Hidden/InternalErrorShader\"\r\n\tCustomEditor \"ToonyColorsPro.ShaderGenerator.MaterialInspector_Hybrid\"\r\n}\r\n"
+  shaderName: Toony Colors Pro 2/Hybrid Shader 2 (Circle Light)
+  shaderErrors: []
+  variantCount: 0
+  variantCountUsed: 0
+  availableOptions:
+  - label:
+      text: Emission
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Emission\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: MatCap
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "MatCap\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: Normal Map
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Normal Map\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: Occlusion
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Occlusion\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: Ramp Style Variants
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Ramp Style Variants\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: Reflections
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Reflections\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: Rim Lighting
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Rim Lighting\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: Shadow Albedo Texture
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Shadow Albedo Texture\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: Specular
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Specular\u200B"
+    category: 1
+    isOffOption: 0
+  - label:
+      text: Additional Lights (URP)
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Additional Lights (URP)\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: Additional Lights Shadows
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Additional Lights Shadows\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: Decals (URP 12+)
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Decals (URP 12+)\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: Fog
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Fog\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: GPU Instancing
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "GPU Instancing\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: LOD Crossfading
+      image: {instanceID: 0}
+      tooltip: Toggle LOD Crossfading support with dithering
+      textWithWhitespace: "LOD Crossfading\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: Light Cookies (URP 12+)
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Light Cookies (URP 12+)\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: Light Layers (URP 12+)
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Light Layers (URP 12+)\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: Lightmap
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Lightmap\u200B"
+    category: 0
+    isOffOption: 1
+  - label:
+      text: Main Light Shadows (URP)
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Main Light Shadows (URP)\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: SSAO (URP 10+)
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "SSAO (URP 10+)\u200B"
+    category: 0
+    isOffOption: 0
+  - label:
+      text: Soft Shadows (URP)
+      image: {instanceID: 0}
+      tooltip: 
+      textWithWhitespace: "Soft Shadows (URP)\u200B"
+    category: 0
+    isOffOption: 0
+  toggledOptions: []

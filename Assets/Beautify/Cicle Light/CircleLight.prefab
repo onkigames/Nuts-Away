@@ -1,0 +1,97 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3654565627168016375
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3032935080599143603}
+  - component: {fileID: 8563124812761508343}
+  m_Layer: 0
+  m_Name: CircleLight
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3032935080599143603
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3654565627168016375}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.4415494, y: 0.061102726, z: 0.184865, w: 0.875857}
+  m_LocalPosition: {x: -4.69077, y: 4.182791, z: 85.56028}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: -228.666, y: 204.158, z: -145.108}
+--- !u!114 &8563124812761508343
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3654565627168016375}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: acf125de601976046991d60dd093067b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CircleLightController
+  autoFindMaterials: 1
+  materials:
+  - {fileID: 2100000, guid: 044fd107e8868494a888b329c0d9e057, type: 2}
+  - {fileID: 2100000, guid: e683c1c8a4160514085b228e3786199a, type: 2}
+  - {fileID: 2100000, guid: 854525e8d63ec5a47b958f056ac502cc, type: 2}
+  followTargets:
+  - {fileID: 0}
+  - {fileID: 0}
+  followMode: 1
+  followOffset: {x: -0.69, y: 0.64, z: -0.76}
+  followSmoothing: 0
+  followRotation: 0
+  enableLight: 1
+  rangeMode: 1
+  directionMode: 1
+  shape: 0
+  radius: 1.71
+  falloff: 0
+  softness: 0.317
+  bands: 1
+  invert: 0
+  isolation: 0
+  color: {r: 1, g: 0.9, b: 0.6, a: 1}
+  intensity: 0.91
+  albedoTint: 1
+  lightHeight: 0.09
+  normalInfluence: 1
+  toonDiffuse: 0
+  toonThreshold: 0.303
+  toonSmoothing: 0.1
+  specularType: 1
+  specularColor: {r: 0.16352195, g: 0.16352195, b: 0.16352195, a: 1}
+  specularIntensity: 1.38
+  glossiness: 0.394
+  toonSpecSize: 0.2
+  toonSpecSmoothing: 0.02
+  rimColor: {r: 1, g: 1, b: 1, a: 1}
+  rimIntensity: 0
+  rimMin: 0.5
+  rimMax: 1
+  pulseSpeed: 0
+  pulseAmount: 0
+  pulseAffectsRadius: 0
+  bakeRenderers:
+  - {fileID: 0}
+  bakeResolution: 512
+  bakeUV: 1
+  bakeSpecularAndRim: 1
+  bakeCamera: {fileID: 0}
+  bakeFlipY: 0
+  bakeFolder: Assets/CircleLightBakes

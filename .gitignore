@@ -1,0 +1,19 @@
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/Build/
+/Builds/
+/Recordings/
+/.codex/
+/.idea/
+/.vs/
+/Claude outputs/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+*.booproj
+*.unitypackage

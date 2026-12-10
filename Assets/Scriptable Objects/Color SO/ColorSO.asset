@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe3e81486e1422a4ea3652f4ff4bcc49, type: 3}
+  m_Name: ColorSO
+  m_EditorClassIdentifier: Assembly-CSharp::ColorSO
+  colors:
+  - _colorType: 2
+    nutMaterial: {fileID: 2100000, guid: 044fd107e8868494a888b329c0d9e057, type: 2}
+    boxMaterial: {fileID: 2100000, guid: 38c51eb5997994546b113e32bb357908, type: 2}
+    boxPipeMaterial: {fileID: 2100000, guid: 4170c17c772668c498422ce59c26f02b, type: 2}
+  - _colorType: 5
+    nutMaterial: {fileID: 2100000, guid: 270091b8bd871b04492b28c8985b6fd8, type: 2}
+    boxMaterial: {fileID: 2100000, guid: 76d97dcfb2234964e9899f95d2086ac3, type: 2}
+    boxPipeMaterial: {fileID: 2100000, guid: bcb67104297de714aa4861b385341797, type: 2}
+  - _colorType: 6
+    nutMaterial: {fileID: 2100000, guid: 60e8a61794654dd458fddfe92dd5807b, type: 2}
+    boxMaterial: {fileID: 2100000, guid: 3a3110ab616273541a70ed250037a43f, type: 2}
+    boxPipeMaterial: {fileID: 2100000, guid: 28e67d7a023875a48ad90e0b5baa7cd8, type: 2}
+  - _colorType: 9
+    nutMaterial: {fileID: 2100000, guid: 93a3db236a30fca4a8bdb7c3f1a05767, type: 2}
+    boxMaterial: {fileID: 2100000, guid: d8f15f62d9b4a254b901b43dd711d88c, type: 2}
+    boxPipeMaterial: {fileID: 2100000, guid: 5893e99656a58524589ddecf61d1368f, type: 2}
+  - _colorType: 10
+    nutMaterial: {fileID: 2100000, guid: 27c0367cbb3a96d49a6585baa17cf4bc, type: 2}
+    boxMaterial: {fileID: 2100000, guid: 4e35144f9c3a0474490cb93243b098f0, type: 2}
+    boxPipeMaterial: {fileID: 2100000, guid: cdf7e24fa4b8d2b489147ac1b77b63ec, type: 2}
+  - _colorType: 11
+    nutMaterial: {fileID: 2100000, guid: 52165857e8e7e0346bd997ab6fe2a254, type: 2}
+    boxMaterial: {fileID: 2100000, guid: 7b1216ffaa56c334da81185c6acd9775, type: 2}
+    boxPipeMaterial: {fileID: 2100000, guid: b8e11959611b8d348aed0dc96a738148, type: 2}
+  - _colorType: 12
+    nutMaterial: {fileID: 2100000, guid: 854525e8d63ec5a47b958f056ac502cc, type: 2}
+    boxMaterial: {fileID: 2100000, guid: ffb32268439aa6b43b0d3c7fc3f64e45, type: 2}
+    boxPipeMaterial: {fileID: 2100000, guid: 4e4cd46d50408714f8b9a57af2ba398d, type: 2}
+  - _colorType: 14
+    nutMaterial: {fileID: 2100000, guid: e683c1c8a4160514085b228e3786199a, type: 2}
+    boxMaterial: {fileID: 2100000, guid: b3e1d2635b21b5b48b805905a3e8b206, type: 2}
+    boxPipeMaterial: {fileID: 2100000, guid: 42e2bb6fcdd077a4cabb356a854ea898, type: 2}

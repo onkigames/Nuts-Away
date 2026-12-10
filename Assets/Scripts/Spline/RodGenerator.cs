@@ -1,0 +1,868 @@
+using System;
+using System.Collections.Generic;
+using DG.Tweening;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.Splines;
+
+[Serializable]
+public class NutSpec
+{
+    public ColorType color = ColorType.Red;
+    [Tooltip("Color stays secret until the nut becomes removable")]
+    public bool hidden;
+}
+
+[Serializable]
+public class LockSpec
+{
+    [Tooltip("The lock sits right after this nut, counted from the spline start (0 = after the first nut, -1 = before the first nut)")]
+    public int afterNut;
+    [Tooltip("Rescued nuts (from any pipe) needed to open it")]
+    public int count = 3;
+    [Tooltip("Lock position as 0-1 of the pipe length (level editor). Negative = use After Nut.")]
+    public float t = -1f;
+}
+
+public enum NutLayout
+{
+    [Tooltip("Nuts packed against the closed end, 'spacing' apart")]
+    Packed,
+    [Tooltip("Nuts spread evenly over the whole pipe (level file layout)")]
+    Spread
+}
+
+public class RodGenerator : MonoBehaviour
+{
+    [SerializeField] private int pointBendAmount=2;
+  
+    [SerializeField] private SplineContainer splineContainer;
+    
+    [SerializeField] private Bead beadPrefab;
+    [SerializeField] private List<Bead> beads;
+    [Tooltip("Only used when the Nuts list is empty")]
+    [SerializeField] private int beadAmount;
+    [SerializeField] private float spacing;
+    [SerializeField] private NutLayout layout = NutLayout.Packed;
+    [Tooltip("Spread layout: distance from the pipe ends to the first/last nut")]
+    [SerializeField] private float spreadMargin = 0.96f;
+    [Tooltip("Spread layout: optional nut positions as 0-1 of the pipe length (from the level editor). Empty = even spread.")]
+    [SerializeField] private List<float> nutPositions = new List<float>();
+
+    [Header("Level")]
+    [Tooltip("Nuts in pipe order, from the spline start to the spline end")]
+    [SerializeField] private List<NutSpec> nuts = new List<NutSpec>();
+    [SerializeField] private List<LockSpec> locks = new List<LockSpec>();
+    [Tooltip("Optional. Without it a simple ring with a number is created.")]
+    [SerializeField] private PipeLock lockPrefab;
+
+    [Header("Ends")]
+    [SerializeField] private bool startOpen = true;
+    [SerializeField] private bool endOpen = true;
+    [SerializeField] private bool hideWhenEmpty = true; 
+    [Header("Empty pipe falls (physics, no collisions)")]
+    [Tooltip("When the last nut is out the pipe drops with gravity instead of scaling away")]
+    [SerializeField] private bool fallWhenEmpty = true;
+    [Tooltip("Gravity multiplier. Small objects fall 'fast' on screen; ~3 reads as a real metal part.")]
+    [SerializeField] private float fallGravity = 3f;
+    [Tooltip("The pipe tips off the board towards the camera (degrees/s around its horizontal axis)")]
+    [SerializeField] private float fallTipOver = 25f;
+    [Tooltip("Speed towards the camera as it comes off the board (units/s)")]
+    [SerializeField] private float fallOffBoard = 0.6f;
+    [Tooltip("Random slow turn in the board plane (degrees/s, +-)")]
+    [SerializeField] private float fallTurn = 10f;
+    [Tooltip("Random sideways drift (units/s, +-)")]
+    [SerializeField] private float fallDrift = 0.25f;
+    [Tooltip("Random 3D spin in any direction (degrees/s). Each pipe gets its own axis and speed.")]
+    [SerializeField] private float fallRandomSpin = 35f;
+    [Tooltip("Seconds over which gravity, tipping and spin build up (soft release instead of a snap)")]
+    [SerializeField] private float fallEaseIn = 0.35f;
+    [SerializeField] private float fallLifetime = 3f;
+    [Tooltip("While falling, no part of the pipe may go deeper than where it started (+ this margin, world units towards the camera). Stops it sinking into the background.")]
+    [SerializeField] private float fallKeepInFront = 0f;
+    [SerializeField] private float spawnStagger = 0.05f;
+    [Tooltip("Level start: nuts screw on from the open end(s) instead of popping in place")]
+    [SerializeField] private bool screwOnIntro = true;
+    [Tooltip("Delay between nuts screwing onto the same pipe")]
+    [SerializeField] private float introStagger = 0.08f;
+    [Tooltip("Level start: the empty pipe pops in (scales up around its center) before the nuts come")]
+    [SerializeField] private float appearDuration = 0.45f;
+
+    [Header("Caps (closed ends)")]
+    
+    [SerializeField] private GameObject capPrefab;
+    [SerializeField] private float capScale = 1f;
+    [SerializeField] private float capOffset = 0f;
+    
+    public SplineContainer SplineContainer { get => splineContainer; set => splineContainer = value; }
+    public float Length => _splineLength;
+    // Visual separation must not change the level's original crossing/blocking rules.
+    internal Vector3 DepthOffset { get; set; }
+    public IReadOnlyList<Bead> Beads => beads;
+    public bool IsEmpty => beads.Count == 0;
+    public bool IsSpawned { get; private set; }
+
+    private class RodLock
+    {
+        public float distance;
+        public int count;
+        public PipeLock view;
+    }
+
+    private readonly List<RodLock> _locks = new List<RodLock>();
+
+    // physical blocking (level editor data): pipes that must be cleared before a nut can leave
+    private List<RodGenerator> _exitBlockStart = new List<RodGenerator>(), _exitBlockEnd = new List<RodGenerator>();
+    private List<RodGenerator>[] _pathBlockStart, _pathBlockEnd;
+    private readonly Dictionary<Bead, int> _nutIndex = new Dictionary<Bead, int>();
+    private readonly HashSet<Bead> _exitingBeads = new HashSet<Bead>();
+    private bool _isHiding;
+
+    // geometric blocking: any other pipe crossing this one (on screen) is a wall until it is cleared
+    [Header("Crossings")]
+    [Tooltip("A nut can't slide past a point where another (not yet cleared) pipe crosses this pipe, whichever pipe is on top")]
+    [SerializeField] private bool blockAtCrossings = true;
+    private static readonly List<RodGenerator> All = new List<RodGenerator>();
+    private struct Crossing { public RodGenerator rod; public float distance; }
+    private List<Crossing> _crossings;
+    
+    private Spline _spline;
+    
+    private float _splineLength;
+    private BezierKnot _startKnot;
+    private BezierKnot _endKnot;
+    private GameObject _startCap;
+    private GameObject _endCap;
+    
+    void Start()
+    {
+        if (!IsSpawned) Spawn();
+    }
+
+    private void OnEnable() { if (!All.Contains(this)) All.Add(this); _crossings = null; }
+    private void OnDisable() { All.Remove(this); }
+
+    /// <summary>Level data from code (level loader). Call before Spawn().</summary>
+    public void Configure(List<NutSpec> nutSpecs, List<LockSpec> lockSpecs, bool openStart, bool openEnd, NutLayout nutLayout, float margin, IList<float> positions = null)
+    {
+        nutPositions = positions != null ? new List<float>(positions) : new List<float>();
+        nuts = nutSpecs ?? new List<NutSpec>();
+        locks = lockSpecs ?? new List<LockSpec>();
+        startOpen = openStart;
+        endOpen = openEnd;
+        layout = nutLayout;
+        spreadMargin = margin;
+    }
+
+    /// <summary>Builds nuts, locks and caps from the current spline. Runs from Start unless called earlier.</summary>
+    public void Spawn()
+    {
+        if (IsSpawned) return;
+        _spline = splineContainer.Spline;
+        EnsureClickSetup();
+        CreateBead(); 
+        CreateLocks();
+        if (screwOnIntro) PlayIntro();
+        RefreshCaps();
+        RefreshReveals();
+        IsSpawned = true;
+        if (screwOnIntro) PlayAppear(AppearDelay);
+    }
+
+    /// <summary>Delay before the empty pipe pops in (the level loader staggers pipes).</summary>
+    public float AppearDelay { get; set; }
+    public float AppearDuration => appearDuration;
+
+    /// <summary>The empty pipe (screw, caps, locks) scales up around its own center with a soft overshoot.</summary>
+    private void PlayAppear(float delay)
+    {
+        var t = transform;
+        Vector3 baseScale = t.localScale;
+        Vector3 basePos = t.localPosition;
+        Vector3 world = GetVisualCenter();
+        Vector3 center = t.parent != null ? t.parent.InverseTransformPoint(world) : world;
+        center.z = basePos.z;
+
+        void Pose(float s)
+        {
+            t.localScale = baseScale * s;
+            t.localPosition = center + (basePos - center) * s;
+        }
+
+        t.DOKill();
+        Pose(0f);
+        DOVirtual.Float(0f, 1f, appearDuration, f =>
+            {
+                // smooth rise with one soft overshoot, no jitter
+                float s = DOVirtual.EasedValue(0f, 1f, f, Ease.OutBack, 1.25f);
+                Pose(Mathf.Max(0f, s));
+            })
+            .SetDelay(delay)
+            .SetEase(Ease.Linear)
+            .OnComplete(() => { t.localScale = baseScale; t.localPosition = basePos; })
+            .SetLink(gameObject);
+    }
+
+    private void CreateBead()
+    {
+        _splineLength = _spline.GetLength();
+        if (beads == null) beads = new List<Bead>();
+
+        var specs = nuts;
+        if (specs == null || specs.Count == 0)
+        {
+            specs = new List<NutSpec>();
+            for (int i = 0; i < beadAmount; i++) specs.Add(new NutSpec { color = beadPrefab.colorType });
+        }
+
+        // packed: against the closed end (or from the start if both ends are open)
+        // spread: evenly over the pipe, like the level prototype
+        bool fromEnd = startOpen && !endOpen;
+        int n = specs.Count;
+        float margin = Mathf.Min(spreadMargin, _splineLength * 0.2f);
+        float space = (_splineLength - 2f * margin) / Mathf.Max(1, n - 1);
+        for (int i = 0; i < n; i++)
+        {
+            float dis;
+            if (layout == NutLayout.Spread && nutPositions != null && nutPositions.Count == n) dis = Mathf.Clamp01(nutPositions[i]) * _splineLength;   // placed in the editor
+            else if (layout == NutLayout.Spread) dis = n == 1 ? _splineLength * 0.5f : margin + i * space;
+            else if (fromEnd) dis = _splineLength - spacing * 0.5f - (n - 1 - i) * spacing;
+            else dis = spacing * 0.5f + i * spacing;
+            if (dis < 0f || dis > _splineLength) { Debug.LogWarning(name + ": pipe too short for " + n + " nuts", this); break; }
+            Bead bead = Instantiate(beadPrefab);
+            bead.transform.localScale = beadPrefab.transform.localScale * Mathf.Abs(transform.lossyScale.x);   // board can be scaled to fit big levels
+            bead.Init(this, dis);
+            bead.SetColor(specs[i].color, specs[i].hidden);
+            if (!screwOnIntro) bead.PlaySpawn(i * spawnStagger);
+            beads.Add(bead);
+            _nutIndex[bead] = i;
+        }
+    }
+
+    /// <summary>Extra delay before this pipe's intro starts (the level loader staggers pipes).</summary>
+    public float IntroDelay { get; set; }
+
+    /// <summary>True while nuts are still screwing on at level start (taps are ignored).</summary>
+    public bool IsIntroPlaying
+    {
+        get
+        {
+            foreach (var b in beads) if (b != null && b.IsEntering) return true;
+            foreach (var l in _locks) if (l.view != null && l.view.IsEntering) return true;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Nuts enter through an open end and screw down to their places. The one that goes deepest
+    /// enters first, so they never pass through each other. With both ends open each half uses its nearer end.
+    /// </summary>
+    private void PlayIntro()
+    {
+        var fromStart = new List<(float distance, Bead bead, PipeLock view)>();
+        var fromEnd = new List<(float distance, Bead bead, PipeLock view)>();
+        foreach (var b in beads)
+        {
+            bool useStart = startOpen && (!endOpen || b.Distance <= _splineLength * 0.5f);
+            if (!startOpen && !endOpen) useStart = true;
+            (useStart ? fromStart : fromEnd).Add((b.Distance, b, null));
+        }
+        foreach (var l in _locks)
+        {
+            bool useStart = startOpen && (!endOpen || l.distance <= _splineLength * 0.5f);
+            if (!startOpen && !endOpen) useStart = true;
+            (useStart ? fromStart : fromEnd).Add((l.distance, null, l.view));
+        }
+        fromStart.Sort((a, b) => b.distance.CompareTo(a.distance));   // deepest first
+        fromEnd.Sort((a, b) => a.distance.CompareTo(b.distance));
+        void Enter(List<(float distance, Bead bead, PipeLock view)> entries, int direction)
+        {
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var entry = entries[i];
+                float delay = IntroDelay + i * introStagger;
+                if (entry.bead != null) entry.bead.PlayEnter(direction, delay);
+                else if (entry.view != null) entry.view.PlayEnter(this, entry.distance, direction, delay);
+            }
+        }
+        Enter(fromStart, -1);
+        Enter(fromEnd, 1);
+    }
+
+    /// <summary>
+    /// Pipes lying across this pipe's exits / nut paths (level editor "exit", "exitEnd", "path", "pathEnd").
+    /// A nut can leave through an end only when every listed pipe is already cleared. Index = nut index in the level file.
+    /// </summary>
+    public void SetBlockers(List<RodGenerator> exitStart, List<RodGenerator> exitEnd, List<RodGenerator>[] pathStart, List<RodGenerator>[] pathEnd)
+    {
+        _exitBlockStart = exitStart ?? new List<RodGenerator>();
+        _exitBlockEnd = exitEnd ?? new List<RodGenerator>();
+        _pathBlockStart = pathStart;
+        _pathBlockEnd = pathEnd;
+        _crossings = null;
+    }
+
+    /// <summary>True when all nuts have been rescued (logically; the last ones may still be flying).</summary>
+    public bool IsCleared => IsSpawned && beads.Count == 0;
+
+    private bool Unblocked(Bead bead, int dir)
+    {
+        var exit = dir > 0 ? _exitBlockEnd : _exitBlockStart;
+        foreach (var r in exit) if (r != null && r != this && !r.IsCleared) return false;
+        if (blockAtCrossings)
+            foreach (var c in Crossings())
+                if (!c.rod.IsCleared && (c.distance - bead.Distance) * dir > 0f) return false;
+        var paths = dir > 0 ? _pathBlockEnd : _pathBlockStart;
+        if (paths != null && _nutIndex.TryGetValue(bead, out int j) && j < paths.Length && paths[j] != null)
+            foreach (var r in paths[j]) if (r != null && r != this && !r.IsCleared) return false;
+        return true;
+    }
+
+    /// <summary>Pipes that currently keep this nut in (for highlighting).</summary>
+    public List<RodGenerator> BlockersOf(Bead bead)
+    {
+        var list = new List<RodGenerator>();
+        int j = _nutIndex.TryGetValue(bead, out int k) ? k : -1;
+        if (endOpen) { AddOpen(list, _exitBlockEnd); if (_pathBlockEnd != null && j >= 0 && j < _pathBlockEnd.Length) AddOpen(list, _pathBlockEnd[j]); }
+        if (startOpen) { AddOpen(list, _exitBlockStart); if (_pathBlockStart != null && j >= 0 && j < _pathBlockStart.Length) AddOpen(list, _pathBlockStart[j]); }
+        if (blockAtCrossings)
+            foreach (var c in Crossings())
+            {
+                if (c.rod.IsCleared || list.Contains(c.rod)) continue;
+                float gap = c.distance - bead.Distance;
+                if ((gap > 0f && endOpen) || (gap < 0f && startOpen)) list.Add(c.rod);
+            }
+        return list;
+    }
+
+    private void AddOpen(List<RodGenerator> list, List<RodGenerator> src)
+    {
+        if (src == null) return;
+        foreach (var r in src) if (r != null && r != this && !r.IsCleared && !list.Contains(r)) list.Add(r);
+    }
+
+    private void CreateLocks()
+    {
+        var deformer = GetComponentInChildren<SplineMeshDeformer>();
+        float radius = deformer != null && deformer.TubeRadius > 0f ? deformer.TubeRadius : 0.22f;
+        radius *= Mathf.Abs(splineContainer.transform.lossyScale.x);
+        foreach (var spec in locks)
+        {
+            if (spec.count <= 0 || beads.Count == 0) continue;
+            int i = Mathf.Clamp(spec.afterNut, -1, beads.Count - 1);
+            float d;
+            if (spec.t >= 0f) d = Mathf.Clamp01(spec.t) * _splineLength;              // placed in the level editor
+            else if (i < 0) d = beads[0].Distance * 0.5f;                                   // before the first nut
+            else if (i + 1 < beads.Count) d = (beads[i].Distance + beads[i + 1].Distance) * 0.5f;
+            else d = Mathf.Min(beads[i].Distance + spacing * 0.5f, _splineLength);
+
+            var view = lockPrefab != null ? Instantiate(lockPrefab, transform) : PipeLock.CreateDefault(transform);
+            Evaluate(d, out var pos, out var rot);
+            view.Place(pos, rot, radius);
+            view.SetCount(spec.count, false);
+            _locks.Add(new RodLock { distance = d, count = spec.count, view = view });
+        }
+    }
+
+    public void Evaluate(float distance, out Vector3 pos, out Quaternion rot)
+    {
+        float clamped = Mathf.Clamp(distance, 0f, _splineLength);
+        float t = SplineUtility.GetNormalizedInterpolation(_spline, clamped, PathIndexUnit.Distance);
+        splineContainer.Evaluate(t, out float3 p, out float3 tan, out float3 up);
+        Vector3 dir = (Vector3)tan;
+        // linear knots have zero tangents: the tangent at the very ends is (0,0,0) and the nut
+        // would snap to identity (facing the camera). Use the direction between nearby points instead.
+        if (dir.sqrMagnitude < 1e-8f) dir = DirectionAt(clamped);
+        dir.Normalize();
+        pos = (Vector3)p + dir * (distance - clamped);
+
+        // stable roll: keep "up" toward the board normal (the camera) instead of the knot up,
+        // which is parallel to vertical pipes
+        Vector3 upRef = -splineContainer.transform.forward;
+        if (Mathf.Abs(Vector3.Dot(upRef, dir)) > 0.99f) upRef = (Vector3)up;
+        if (Mathf.Abs(Vector3.Dot(upRef, dir)) > 0.99f) upRef = Vector3.up;
+        rot = Quaternion.LookRotation(dir, upRef);
+    }
+
+    private Vector3 DirectionAt(float distance)
+    {
+        const float h = 0.02f;
+        float a = Mathf.Clamp(distance - h, 0f, _splineLength);
+        float b = Mathf.Clamp(distance + h, 0f, _splineLength);
+        Vector3 pa = splineContainer.EvaluatePosition(SplineUtility.GetNormalizedInterpolation(_spline, a, PathIndexUnit.Distance));
+        Vector3 pb = splineContainer.EvaluatePosition(SplineUtility.GetNormalizedInterpolation(_spline, b, PathIndexUnit.Distance));
+        Vector3 d = pb - pa;
+        return d.sqrMagnitude > 1e-10f ? d : splineContainer.transform.up;
+    }
+
+    // ------------------------------------------------------------ rules
+
+    public void Tap(Bead bead)
+    {
+        if (bead.IsExiting || IsIntroPlaying) return;
+        if (NutsAwayGame.Instance != null) { NutsAwayGame.Instance.TryRescue(this, bead); return; }
+
+        // no game manager in the scene: just let removable nuts fly away
+        if (TryGetExitDir(bead, out int dir)) { Detach(bead); bead.Rescue(dir, null, null); }
+        else BumpBlocked(bead);
+    }
+
+    [Header("Blocked tap")]
+    [Tooltip("Centre-to-centre distance of two touching nuts along the pipe")]
+    [SerializeField] private float nutContact = 0.8f;
+    [Tooltip("Distance from a lock's centre where a nut touches it")]
+    [SerializeField] private float lockContact = 0.6f;
+
+    /// <summary>
+    /// Wrong tap: the nut runs to whatever keeps it in (the nut in front, a lock, a crossing pipe or the
+    /// blocked exit), hits it and comes back.
+    /// </summary>
+    public void BumpBlocked(Bead bead)
+    {
+        if (bead == null || bead.IsMoving || bead.IsExiting) return;
+        int dir = PreferredDir(bead);
+        float best = float.MaxValue;
+        Bead hitBead = null;
+        RodLock hitLock = null;
+        foreach (var other in beads)
+        {
+            if (other == bead) continue;
+            float gap = (other.Distance - bead.Distance) * dir;
+            if (gap > 0f && gap < best) { best = gap; hitBead = other; }
+        }
+        foreach (var l in _locks)
+        {
+            if (l.count <= 0) continue;
+            float gap = (l.distance - bead.Distance) * dir;
+            if (gap > 0f && gap < best) { best = gap; hitLock = l; hitBead = null; }
+        }
+
+        // a crossing pipe nearer than the nut / lock in front: the nut stops there, it never slides through
+        float crossAhead = CrossingAhead(bead, dir);
+        if (crossAhead >= 0f && (crossAhead - bead.Distance) * dir < best) { hitBead = null; hitLock = null; }
+
+        float target;
+        System.Action onHit;
+        if (hitBead != null)
+        {
+            target = bead.Distance + dir * Mathf.Max(0f, best - nutContact);
+            var other = hitBead;
+            onHit = () => { if (other != null) other.Bump(dir); };
+        }
+        else if (hitLock != null)
+        {
+            target = bead.Distance + dir * Mathf.Max(0f, best - lockContact);
+            var view = hitLock.view;
+            onHit = () =>
+            {
+                if (view == null) return;
+                view.transform.DOComplete();
+                view.transform.DOPunchScale(view.transform.localScale * 0.25f, 0.25f, 6, 0.6f).SetLink(view.gameObject);
+            };
+        }
+        else
+        {
+            // a crossing pipe (or a blocked exit): stop where the pipes touch, else at the end
+            float cross = crossAhead;
+            float end = dir > 0 ? _splineLength : 0f;
+            target = cross >= 0f ? cross - dir * nutContact * 0.5f : end - dir * nutContact * 0.5f;
+            if ((target - bead.Distance) * dir < 0f) target = bead.Distance;
+            onHit = null;
+        }
+        bead.BumpTo(target, dir, onHit);
+    }
+
+    /// <summary>
+    /// Points along this pipe where another pipe crosses it as seen from the camera (depth ignored, so it
+    /// works whichever pipe lies on top). Cached once every pipe is placed and the intro is over.
+    /// </summary>
+    private List<Crossing> Crossings()
+    {
+        if (_crossings != null) return _crossings;
+        var result = new List<Crossing>();
+        if (_spline == null || splineContainer == null) return result;
+
+        bool ready = IsSpawned && !IsIntroPlaying;
+        var cam = Camera.main;
+        Vector3 n = cam != null ? cam.transform.forward : splineContainer.transform.forward;
+        float tube = 0.22f;
+        var deformer = GetComponentInChildren<SplineMeshDeformer>();
+        if (deformer != null && deformer.TubeRadius > 0f) tube = deformer.TubeRadius;
+        float touch = tube * 1.6f * Mathf.Abs(splineContainer.transform.lossyScale.x);
+        const float step = 0.05f;
+
+        foreach (var r in All)
+        {
+            if (r == null || r == this || r.splineContainer == null || r.IsCleared) continue;
+            if (!r.IsSpawned || r.IsIntroPlaying) ready = false;
+            var rt = r.splineContainer.transform;
+            bool inRun = false;
+            float best = float.MaxValue, bestD = 0f;
+            for (float d = 0f; d <= _splineLength + step * 0.5f; d += step)
+            {
+                Evaluate(Mathf.Min(d, _splineLength), out var p, out _);
+                Vector3 query = p - DepthOffset + r.DepthOffset;
+                SplineUtility.GetNearestPoint(r.splineContainer.Spline, (float3)rt.InverseTransformPoint(query), out float3 nearest, out _, 4, 2);
+                Vector3 v = rt.TransformPoint((Vector3)nearest) - r.DepthOffset - (p - DepthOffset);
+                v -= Vector3.Dot(v, n) * n;                       // distance on screen, not in depth
+                float dist = v.magnitude;
+                if (dist < touch)
+                {
+                    if (!inRun || dist < best) { best = dist; bestD = Mathf.Min(d, _splineLength); }
+                    inRun = true;
+                }
+                else if (inRun)
+                {
+                    result.Add(new Crossing { rod = r, distance = bestD });
+                    inRun = false; best = float.MaxValue;
+                }
+            }
+            if (inRun) result.Add(new Crossing { rod = r, distance = bestD });
+        }
+        if (ready) _crossings = result;
+        return result;
+    }
+
+    /// <summary>First pipe distance (towards dir) where one of this nut's blocking pipes crosses this pipe; -1 = none.</summary>
+    private float CrossingAhead(Bead bead, int dir)
+    {
+        if (blockAtCrossings)
+        {
+            float nearest = -1f, gapMin = float.MaxValue;
+            foreach (var c in Crossings())
+            {
+                if (c.rod.IsCleared) continue;
+                float gap = (c.distance - bead.Distance) * dir;
+                if (gap > 0f && gap < gapMin) { gapMin = gap; nearest = c.distance; }
+            }
+            if (nearest >= 0f) return nearest;
+        }
+        var blockers = BlockersOf(bead);
+        if (blockers.Count == 0) return -1f;
+        float tube = 0.22f;
+        var deformer = GetComponentInChildren<SplineMeshDeformer>();
+        if (deformer != null && deformer.TubeRadius > 0f) tube = deformer.TubeRadius;
+        float touchWorld = tube * 2.2f * Mathf.Abs(transform.lossyScale.x);
+        const float step = 0.08f;
+        for (float d = bead.Distance + dir * step; dir > 0 ? d <= _splineLength : d >= 0f; d += dir * step)
+        {
+            Evaluate(d, out var p, out _);
+            foreach (var r in blockers)
+            {
+                if (r == null || r.splineContainer == null) continue;
+                Vector3 local = r.splineContainer.transform.InverseTransformPoint(p - DepthOffset + r.DepthOffset);
+                SplineUtility.GetNearestPoint(r.splineContainer.Spline, (float3)local, out float3 nearest, out _, 4, 2);
+                Vector3 world = r.splineContainer.transform.TransformPoint((Vector3)nearest) - r.DepthOffset + DepthOffset;
+                if (Vector3.Distance(world, p) < touchWorld) return d;
+            }
+        }
+        return -1f;
+    }
+
+    /// <summary>
+    /// A nut can be rescued through an open end when no nut is between it and that end
+    /// and no active lock is on the way. Picks the nearer end if both work.
+    /// </summary>
+    public bool TryGetExitDir(Bead bead, out int dir)
+    {
+        dir = 0;
+        bool pos = endOpen && PathClear(bead, 1) && Unblocked(bead, 1);
+        bool neg = startOpen && PathClear(bead, -1) && Unblocked(bead, -1);
+        if (pos && neg) dir = (_splineLength - bead.Distance) <= bead.Distance ? 1 : -1;
+        else if (pos) dir = 1;
+        else if (neg) dir = -1;
+        return dir != 0;
+    }
+
+    private bool PathClear(Bead bead, int dir)
+    {
+        foreach (var other in beads)
+            if (other != bead && (other.Distance - bead.Distance) * dir > 0f) return false;
+        foreach (var l in _locks)
+            if (l.count > 0 && (l.distance - bead.Distance) * dir > 0f) return false;
+        return true;
+    }
+
+    /// <summary>Direction to show a "can't" bump in.</summary>
+    public int PreferredDir(Bead bead)
+    {
+        if (endOpen && !startOpen) return 1;
+        if (startOpen && !endOpen) return -1;
+        return bead.Distance > _splineLength * 0.5f ? 1 : -1;
+    }
+
+    public bool HasRemovableNut()
+    {
+        foreach (var b in beads) if (TryGetExitDir(b, out _)) return true;
+        return false;
+    }
+
+    /// <summary>Hidden nuts show their color as soon as they can be rescued.</summary>
+    public void RefreshReveals()
+    {
+        foreach (var b in beads)
+            if (b.IsHidden && TryGetExitDir(b, out _)) b.Reveal();
+    }
+
+    /// <summary>One nut was rescued somewhere: every lock counts down.</summary>
+    public void TickLocks()
+    {
+        foreach (var l in _locks)
+        {
+            if (l.count <= 0) continue;
+            l.count--;
+            if (l.view == null) continue;
+            if (l.count > 0) l.view.SetCount(l.count, true);
+            else l.view.Unlock();
+        }
+    }
+
+    /// <summary>The nut leaves the pipe logically (its flight is only visual).</summary>
+    public void Detach(Bead bead)
+    {
+        if (beads.Remove(bead)) _exitingBeads.Add(bead);
+    }
+
+    /// <summary>The nut has finished travelling along the pipe and is ready to fly away.</summary>
+    public void OnBeadExited(Bead bead)
+    {
+        if (!_exitingBeads.Remove(bead)) return;
+        if (hideWhenEmpty && beads.Count == 0 && _exitingBeads.Count == 0 && !_isHiding)
+        {
+            _isHiding = true;
+            if (fallWhenEmpty) { StartCoroutine(Fall()); return; }
+            Vector3 center = GetVisualCenter();
+            Vector3 localCenter = transform.InverseTransformPoint(center);
+            Vector3 initialScale = transform.localScale;
+            DOVirtual.Float(1f, 0f, 0.3f, scale =>
+                {
+                    transform.localScale = initialScale * scale;
+                    // Keep the visible center fixed even when the spline starts far from it.
+                    transform.position += center - transform.TransformPoint(localCenter);
+                })
+                .SetTarget(transform)
+                .SetEase(Ease.InBack)
+                .SetDelay(0.15f)
+                .SetLink(gameObject)
+                .OnComplete(() => gameObject.SetActive(false));
+        }
+    }
+
+    /// <summary>The empty pipe (with its caps and locks) drops off the board. It touches nothing.</summary>
+    private System.Collections.IEnumerator Fall()
+    {
+        yield return new WaitForSeconds(0.12f);   // let the last nut clear the end
+        transform.DOKill();
+        foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;   // no taps, no hits
+
+        Vector3 center = MassCenter();
+        var rb = gameObject.GetComponent<Rigidbody>();
+        if (rb == null) rb = gameObject.AddComponent<Rigidbody>();
+        rb.detectCollisions = false;
+        rb.useGravity = false;   // custom gravity below, so the drop speed can be tuned
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+        rb.linearDamping = 0f;
+        rb.angularDamping = 0f;
+        rb.automaticCenterOfMass = false;
+        rb.centerOfMass = transform.InverseTransformPoint(center);   // real middle of the bent tube
+        rb.automaticInertiaTensor = false;
+        rb.inertiaTensor = Vector3.one;
+        rb.inertiaTensorRotation = Quaternion.identity;
+
+        // Released from a vertical board: it simply starts dropping (no jump), comes off the board
+        // towards the camera and tips over a little. Gravity alone adds no spin, so only the release does.
+        Vector3 boardNormal = -splineContainer.transform.forward;   // towards the camera
+        Vector3 up = Vector3.ProjectOnPlane(Vector3.up, boardNormal).normalized;
+        if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
+        Vector3 side = Vector3.Cross(up, boardNormal).normalized;   // top tips towards the camera
+        Vector3 targetVelocity = boardNormal * fallOffBoard + side * UnityEngine.Random.Range(-fallDrift, fallDrift);
+        Vector3 targetSpin = (side * fallTipOver * UnityEngine.Random.Range(0.7f, 1.1f)
+                              + boardNormal * UnityEngine.Random.Range(-fallTurn, fallTurn)
+                              + UnityEngine.Random.onUnitSphere * (fallRandomSpin * UnityEngine.Random.Range(0.5f, 1f))) * Mathf.Deg2Rad;
+        rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
+        rb.maxAngularVelocity = 50f;
+
+        // Body points (spline samples + cap tips) in the rigidbody's own frame. Every step the
+        // deepest one is kept in front of the board plane it started on, so tipping/spinning
+        // never pushes an end into the background.
+        var bodyPoints = FallBodyPoints(out float bodyRadius);
+        float startDepth = float.MaxValue;
+        foreach (var lp in bodyPoints) startDepth = Mathf.Min(startDepth, Vector3.Dot(transform.TransformPoint(lp), boardNormal));
+        float minDepth = startDepth - bodyRadius + fallKeepInFront;
+
+        // Soft release: gravity, drift and spin all build up from zero, so the pipe starts moving
+        // gently (like it comes loose) instead of jumping to full speed in one frame.
+        float time = 0f;
+        Vector3 gravity = Physics.gravity * fallGravity;
+        float ease = Mathf.Max(0.01f, fallEaseIn);
+        float previousK = 0f;
+        while (time < fallLifetime)
+        {
+            yield return new WaitForFixedUpdate();
+            time += Time.fixedDeltaTime;
+            float k = time >= ease ? 1f : Mathf.SmoothStep(0f, 1f, time / ease);
+            float dk = k - previousK;
+            previousK = k;
+            if (dk > 0f)
+            {
+                rb.AddForce(targetVelocity * dk, ForceMode.VelocityChange);
+                rb.AddTorque(targetSpin * dk, ForceMode.VelocityChange);   // inertia is 1: torque change = spin change
+            }
+            rb.AddForce(gravity * k, ForceMode.Acceleration);
+            KeepInFront(rb, bodyPoints, bodyRadius, boardNormal, minDepth);
+        }
+        gameObject.SetActive(false);
+    }
+
+    /// <summary>Spline samples plus a point past each end (the caps), in this transform's local space.</summary>
+    private List<Vector3> FallBodyPoints(out float worldRadius)
+    {
+        var pts = new List<Vector3>();
+        float tube = 0.22f;
+        var deformer = GetComponentInChildren<SplineMeshDeformer>();
+        if (deformer != null && deformer.TubeRadius > 0f) tube = deformer.TubeRadius;
+        worldRadius = tube * Mathf.Abs(transform.lossyScale.x) * 1.15f;
+        if (_spline == null || _splineLength <= 0f)
+        {
+            pts.Add(transform.InverseTransformPoint(GetVisualCenter()));
+            return pts;
+        }
+        int n = Mathf.Clamp(Mathf.CeilToInt(_splineLength / 0.15f), 6, 120);
+        for (int i = 0; i <= n; i++)
+            pts.Add(transform.InverseTransformPoint((Vector3)splineContainer.EvaluatePosition(i / (float)n)));
+        // caps stick out past the spline ends
+        Vector3 a = splineContainer.EvaluatePosition(0f), a2 = splineContainer.EvaluatePosition(Mathf.Min(1f, 0.02f));
+        Vector3 b = splineContainer.EvaluatePosition(1f), b2 = splineContainer.EvaluatePosition(Mathf.Max(0f, 0.98f));
+        float capLen = worldRadius * 1.6f;
+        if ((a - a2).sqrMagnitude > 1e-8f) pts.Add(transform.InverseTransformPoint(a + (a - a2).normalized * capLen));
+        if ((b - b2).sqrMagnitude > 1e-8f) pts.Add(transform.InverseTransformPoint(b + (b - b2).normalized * capLen));
+        return pts;
+    }
+
+    /// <summary>Pushes the falling body towards the camera if any part went deeper than minDepth.</summary>
+    private void KeepInFront(Rigidbody rb, List<Vector3> localPoints, float radius, Vector3 normal, float minDepth)
+    {
+        // pose after this physics step (transform may still hold the interpolated pose)
+        var m = Matrix4x4.TRS(rb.position, rb.rotation, transform.lossyScale);
+        float deepest = float.MaxValue;
+        foreach (var lp in localPoints) deepest = Mathf.Min(deepest, Vector3.Dot(m.MultiplyPoint3x4(lp), normal));
+        float deficit = minDepth - (deepest - radius);
+        if (deficit <= 0f) return;
+        rb.position += normal * deficit;
+        float vn = Vector3.Dot(rb.linearVelocity, normal);
+        if (vn < 0f) rb.linearVelocity -= normal * vn;   // stop sinking, keep falling down
+    }
+
+    /// <summary>Centre of mass of the tube: average of the spline weighted by length (world space).</summary>
+    private Vector3 MassCenter()
+    {
+        if (_spline == null || _splineLength <= 0f) return GetVisualCenter();
+        int n = Mathf.Clamp(Mathf.CeilToInt(_splineLength / 0.1f), 8, 400);
+        Vector3 prev = splineContainer.EvaluatePosition(0f), sum = Vector3.zero;
+        float total = 0f;
+        for (int i = 1; i <= n; i++)
+        {
+            Vector3 p = splineContainer.EvaluatePosition(i / (float)n);
+            float w = Vector3.Distance(prev, p);
+            sum += (prev + p) * 0.5f * w;
+            total += w;
+            prev = p;
+        }
+        return total > 1e-5f ? sum / total : GetVisualCenter();
+    }
+
+    private Vector3 GetVisualCenter()
+    {
+        bool hasBounds = false;
+        Bounds bounds = default;
+        foreach (var renderer in GetComponentsInChildren<Renderer>())
+        {
+            if (!renderer.enabled) continue;
+            if (!hasBounds) { bounds = renderer.bounds; hasBounds = true; }
+            else bounds.Encapsulate(renderer.bounds);
+        }
+        return hasBounds ? bounds.center : transform.position;
+    }
+
+    public void Remove(Bead bead) => Detach(bead);
+
+    private void OnDestroy()
+    {
+        if (beads == null) return;
+        foreach (var b in beads)
+            if (b != null) Destroy(b.gameObject);
+        beads.Clear();
+        _nutIndex.Clear();
+    }
+
+    // ------------------------------------------------------------ caps
+
+    public void RefreshCaps()
+    {
+        _startCap = PlaceCap(_startCap, !startOpen, 0f, -1);
+        _endCap = PlaceCap(_endCap, !endOpen, _splineLength, 1);
+    }
+
+    private GameObject PlaceCap(GameObject cap, bool needed, float distance, int dir)
+    {
+        if (!needed || capPrefab == null)
+        {
+            if (cap != null) Destroy(cap);
+            return null;
+        }
+        if (cap == null) cap = CreateCap();
+
+        Evaluate(distance, out var pos, out var rot);
+        Vector3 outward = rot * Vector3.forward * dir;
+        cap.transform.SetPositionAndRotation(pos + outward * capOffset, Quaternion.LookRotation(outward, rot * Vector3.up));
+        cap.transform.localScale = Vector3.one * capScale;
+        return cap;
+    }
+
+    private GameObject CreateCap()
+    {
+        var holder = new GameObject("Cap");
+        var model = Instantiate(capPrefab, holder.transform);
+        var renderers = model.GetComponentsInChildren<Renderer>();
+        if (renderers.Length > 0)
+        {
+            var b = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+            model.transform.position -= b.center;     // holder is still at the origin here
+        }
+        holder.transform.SetParent(transform, true);
+        return holder;
+    }
+
+    private static void EnsureClickSetup()
+    {
+        var cam = Camera.main;
+        if (cam != null && cam.GetComponent<PhysicsRaycaster>() == null) cam.gameObject.AddComponent<PhysicsRaycaster>();
+        if (EventSystem.current == null && UnityEngine.Object.FindFirstObjectByType<EventSystem>() == null)
+            new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
+    }
+
+    public void SetSpline()
+    {
+        _spline =splineContainer.Spline;
+        _spline.Add(_startKnot);
+        _spline.Insert(1, _endKnot);
+    }
+    
+    public void SetKnots(Vector3 startPos, Vector3 endPos)
+    {
+        _startKnot.TangentOut = new float3(0, pointBendAmount, 1);
+        _endKnot.TangentIn = new float3(0, pointBendAmount, -1);
+        _spline.SetKnot(0,_startKnot);
+        _spline.SetKnot(1,_endKnot);
+        _spline.SetTangentMode(0, mode: TangentMode.Mirrored,BezierTangent.Out);
+        _spline.SetTangentMode(1, mode: TangentMode.Mirrored,BezierTangent.In);
+       
+        _splineLength = _spline.GetLength();
+        RefreshCaps();
+        
+    }
+}
