@@ -7998,8 +7998,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 525bd1af71577004f89931b9592115fa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NutsAwayLevelLoader
-  levelsJson: {fileID: 4900000, guid: c8673f1cab5b3884c8bebc0012fbbab5, type: 3}
-  maxLevels: 0
+  levelsJson: {fileID: 4900000, guid: b333ebc004955784e8e0abad5f1cc133, type: 3}
+  maxLevels: 15
   loadOnStart: 1
   pipePrefab: {fileID: 8671291213051020661, guid: b6171961ed8404f4c9b206545eafa4da, type: 3}
   boardRoot: {fileID: 1386957893}

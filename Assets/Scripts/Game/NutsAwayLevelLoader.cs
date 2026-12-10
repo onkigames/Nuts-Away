@@ -111,6 +111,22 @@ public class NutsAwayLevelLoader : MonoBehaviour
     public int LevelIndex => levelIndex;
     public int LevelCount => _pack == null ? 0 : (maxLevels > 0 ? Mathf.Min(maxLevels, _pack.levels.Length) : _pack.levels.Length);
     public LevelData CurrentLevel { get; private set; }
+    public IReadOnlyList<LevelData> AuthoredLevels => EnsurePack() ? _pack.levels : Array.Empty<LevelData>();
+    private NutsAwayLevelSizes _levelSizes;
+#if UNITY_EDITOR
+    private int _previewSizeLayout = -1;
+    private float _previewSizeMultiplier = 1f;
+
+    public void PreviewLevelSize(int levelNumber, float multiplier)
+    {
+        if (!Application.isPlaying || !EnsurePack() || LevelCount <= 0) return;
+        _previewSizeLayout = _pack.levels[ResolveLevelIndex(levelNumber, LevelCount)].id;
+        _previewSizeMultiplier = NutsAwayLevelSizes.ValidMultiplier(multiplier);
+        Load(levelNumber);
+    }
+
+    public void ClearLevelSizePreview() => _previewSizeLayout = -1;
+#endif
     /// <summary>Scale the board got to fit this level (1 = not shrunk). Boxes and slots are not scaled by it.</summary>
     public float BoardFit { get; private set; } = 1f;
     public IReadOnlyList<RodGenerator> Pipes => _pipes;
@@ -229,6 +245,12 @@ public class NutsAwayLevelLoader : MonoBehaviour
             if (fitAreaPx.x > 0f && fitAreaPx.y > 0f)
                 fit = Mathf.Min(1f, fitAreaPx.x / level.viewBox.width, fitAreaPx.y / level.viewBox.height);
         }
+        if (_levelSizes == null) _levelSizes = Resources.Load<NutsAwayLevelSizes>(NutsAwayLevelSizes.ResourceName);
+        float levelSize = _levelSizes != null ? _levelSizes.GetMultiplier(level.id) : 1f;
+#if UNITY_EDITOR
+        if (_previewSizeLayout == level.id) levelSize = _previewSizeMultiplier;
+#endif
+        fit *= levelSize;
         root.localScale = _rootScale * fit;
         BoardFit = fit;
 
@@ -577,6 +599,32 @@ public class NutsAwayLevelLoader : MonoBehaviour
     {
         return new Vector3((px.x - _center.x) * unitsPerPixel, (_center.y - px.y) * unitsPerPixel, 0f);
     }
+
+#if UNITY_EDITOR
+    private void OnDrawGizmos()
+    {
+        if (fitAreaPx.x <= 0f || fitAreaPx.y <= 0f) return;
+        var root = boardRoot != null ? boardRoot : transform;
+        // Fit Area is the fixed destination, so do not shrink it with the level.
+        Vector3 scale = Application.isPlaying && _rootScaleSaved ? _rootScale : root.localScale;
+        Matrix4x4 area = Matrix4x4.TRS(root.localPosition, root.localRotation, scale);
+        if (root.parent != null) area = root.parent.localToWorldMatrix * area;
+        Matrix4x4 previousMatrix = Gizmos.matrix;
+        Color previousColor = Gizmos.color;
+        try
+        {
+            Gizmos.matrix = area;
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireCube(Vector3.zero,
+                new Vector3(fitAreaPx.x * unitsPerPixel, fitAreaPx.y * unitsPerPixel, 0f));
+        }
+        finally
+        {
+            Gizmos.matrix = previousMatrix;
+            Gizmos.color = previousColor;
+        }
+    }
+#endif
 
     private ColorType ToColor(int index)
     {
