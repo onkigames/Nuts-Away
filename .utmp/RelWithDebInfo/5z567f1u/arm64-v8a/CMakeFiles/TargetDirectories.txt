@@ -1,0 +1,5 @@
+D:/Merdan/Work/Projects/Nuts Away/.utmp/RelWithDebInfo/5z567f1u/arm64-v8a/CMakeFiles/edit_cache.dir
+D:/Merdan/Work/Projects/Nuts Away/.utmp/RelWithDebInfo/5z567f1u/arm64-v8a/CMakeFiles/rebuild_cache.dir
+D:/Merdan/Work/Projects/Nuts Away/.utmp/RelWithDebInfo/5z567f1u/arm64-v8a/GameActivity/CMakeFiles/game.dir
+D:/Merdan/Work/Projects/Nuts Away/.utmp/RelWithDebInfo/5z567f1u/arm64-v8a/GameActivity/CMakeFiles/edit_cache.dir
+D:/Merdan/Work/Projects/Nuts Away/.utmp/RelWithDebInfo/5z567f1u/arm64-v8a/GameActivity/CMakeFiles/rebuild_cache.dir

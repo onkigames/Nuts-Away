@@ -104,6 +104,7 @@ public class NutsAwayGame : MonoBehaviour
     private void Start()
     {
         if (_begun) return;   // a level loader already started a level
+        if (NutsAwayLevelLoader.Instance != null && NutsAwayLevelLoader.Instance.LoadsOnStart) return;
         var found = rods != null && rods.Count > 0 ? rods : FindObjectsByType<RodGenerator>(FindObjectsSortMode.None).ToList();
         BeginLevel(found, autoBoxQueue ? null : boxQueue);
     }

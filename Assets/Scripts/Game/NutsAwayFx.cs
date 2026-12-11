@@ -5,7 +5,7 @@ public static class NutsAwayFx
     public enum Fx { Complete, HiddenOpen, StandHit, WrongTapHit }
 
     // Prefab settings control the effect. Instances are removed after five seconds.
-    public static GameObject Play(Fx fx, Vector3 position, Transform align = null)
+    public static GameObject Play(Fx fx, Vector3 position, Transform align = null, Quaternion? rotation = null)
     {
         string name = fx switch
         {
@@ -23,9 +23,10 @@ public static class NutsAwayFx
         if (align == null && Camera.main != null)
             position -= Camera.main.transform.forward * 0.3f;
 
-        var instance = Object.Instantiate(prefab, position,
-            align != null ? align.rotation : prefab.transform.rotation);
-        Object.Destroy(instance, 5f);
+        Quaternion orientation = rotation.HasValue ? rotation.Value * prefab.transform.localRotation
+            : align != null ? align.rotation : prefab.transform.rotation;
+
+        var instance = Object.Instantiate(prefab, position, orientation);
         return instance;
     }
 }

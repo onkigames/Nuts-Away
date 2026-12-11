@@ -96,7 +96,7 @@ public class SplineMeshDeformer : MonoBehaviour
         _dirty = true;
         // Only defer while the loader instantiates a pipe. Standalone pipes still
         // build immediately, before their Start/appear animation changes the scale.
-        if (!Application.isPlaying || !DeferInitialRebuild) Rebuild();
+        if (!DeferInitialRebuild) Rebuild();
     }
 
     private void OnDisable()
@@ -136,9 +136,34 @@ public class SplineMeshDeformer : MonoBehaviour
 
     private void OnDestroy()
     {
+        ReleaseGeneratedMesh();
+    }
+
+    private void ReleaseGeneratedMesh()
+    {
         if (_mesh == null) return;
         if (Application.isPlaying) Destroy(_mesh);
         else DestroyImmediate(_mesh);
+        _mesh = null;
+    }
+
+    public string GetBakeKey()
+    {
+        var key = new PipeMeshBakeKey();
+        key.Add(sourceMesh); key.Add(capMesh);
+        key.Add((int)lengthAxis); key.Add(pieceLength); key.Add(scale); key.Add(sampleStep);
+        key.Add(smoothTightBends); key.Add(smoothBendFrom); key.Add(smoothBendFull); key.Add(smoothElbowRadius);
+        key.Add(capEnds); key.Add(capToTube); key.Add(capRoundness); key.Add(capRadius); key.Add(capInset);
+        key.Add(capSubmesh); key.Add(capSides); key.Add(capRings);
+        key.Add(PipeMeshBakeKey.Between(splineContainer.transform, transform));
+        var spline = splineContainer.Splines[splineIndex];
+        key.Add(spline.Closed); key.Add(spline.Count);
+        foreach (var knot in spline)
+        {
+            key.Add((Vector3)knot.Position); key.Add((Vector3)knot.TangentIn); key.Add((Vector3)knot.TangentOut);
+            key.Add((Vector4)knot.Rotation.value);
+        }
+        return key.ToString();
     }
 
     private void OnSplineChanged(Spline spline, int knotIndex, SplineModification modification)
@@ -164,6 +189,17 @@ public class SplineMeshDeformer : MonoBehaviour
             UnityEditor.EditorApplication.delayCall += MakeReadable;
 #endif
             return;
+        }
+
+        if (Application.isPlaying && (capMesh == null || capMesh.isReadable))
+        {
+            var baked = Resources.Load<Mesh>(PipeMeshBakeKey.ResourceFolder + "/" + GetBakeKey());
+            if (baked != null)
+            {
+                ReleaseGeneratedMesh();
+                GetComponent<MeshFilter>().sharedMesh = baked;
+                return;
+            }
         }
 
         if (_mesh == null)
@@ -263,7 +299,7 @@ public class SplineMeshDeformer : MonoBehaviour
         var uvs = new List<Vector2>(hasUV ? vc * count : 0);
 
         // deform in container space, then express in this object's local space
-        Matrix4x4 toLocal = transform.worldToLocalMatrix * splineContainer.transform.localToWorldMatrix;
+        Matrix4x4 toLocal = PipeMeshBakeKey.Between(splineContainer.transform, transform);
 
         for (int k = 0; k < count; k++)
         {

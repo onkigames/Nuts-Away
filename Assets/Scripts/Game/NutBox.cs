@@ -70,7 +70,7 @@ public class NutBox : MonoBehaviour
         colorRenderer.sharedMaterial = material;
         SetupLid(material);
         var pipeMaterial = _colorSO.GetBoxPipeMaterial(color);
-        ColorModel(pipeMaterial != null ? pipeMaterial : material);   // the 3 pipes: ColorSO boxPipeMaterial
+        //ColorModel(pipeMaterial != null ? pipeMaterial : material);   // the 3 pipes: ColorSO boxPipeMaterial
         //NutColors.Apply(colorRenderers, NutColors.Get(color));
         EnsureSlots();
         if (nutsOnPegs) FitModelToSlots();
@@ -167,7 +167,7 @@ public class NutBox : MonoBehaviour
         var seq = DOTween.Sequence();
         seq.AppendInterval(Mathf.Max(0f, wait) + 0.04f);
         seq.AppendCallback(() => _hit?.Complete());
-        NutsAwaySfx.Play(NutsAwaySfx.Sfx.BoxComplete);
+        
         completeParticle.Play();
         // 1) the lid falls from above the screen (world y), then presses down onto the opening
         if (lid != null)
@@ -193,7 +193,7 @@ public class NutBox : MonoBehaviour
         // 2) slam: sound + squash of the whole box (lid included)
         seq.AppendCallback(() =>
         {
-           
+            NutsAwaySfx.Play(NutsAwaySfx.Sfx.BoxComplete);
             _hit?.Kill();
             transform.localScale = _baseScale;
             _hit = PunchFromCenter(new Vector3(0.16f, -0.14f, 0.16f), 0.3f, 6, 0.55f).SetLink(gameObject);

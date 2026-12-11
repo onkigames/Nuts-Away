@@ -127,6 +127,126 @@ public class RodGenerator : MonoBehaviour
     private static readonly List<RodGenerator> All = new List<RodGenerator>();
     private struct Crossing { public RodGenerator rod; public float distance; }
     private List<Crossing> _crossings;
+    private CrossingGeometry _crossingGeometry;
+    private static GameObject _crossingShadowPrefab;
+
+    // GetNearestPoint(resolution: 4, iterations: 2) uses the same spline samples for
+    // every query. Prepare those samples once instead of evaluating the spline
+    // thousands of times. Both search passes and their tie order stay unchanged.
+    private sealed class CrossingGeometry
+    {
+        public readonly Matrix4x4 localToWorld, worldToLocal;
+        public readonly Vector3 depthOffset;
+        public readonly List<Vector3> points = new List<Vector3>();
+        public readonly List<float> distances = new List<float>();
+        public readonly float touch;
+        private readonly float3[] _coarse;
+        private readonly float3[][] _refined;
+        private readonly Rect[] _searchBounds;
+        private readonly Vector3 _right, _up;
+
+        public CrossingGeometry(RodGenerator rod)
+        {
+            var t = rod.splineContainer.transform;
+            localToWorld = t.localToWorldMatrix;
+            worldToLocal = t.worldToLocalMatrix;
+            depthOffset = rod.DepthOffset;
+            var camera = Camera.main;
+            _right = camera != null ? camera.transform.right : t.right;
+            _up = camera != null ? camera.transform.up : t.up;
+            var deformer = rod.GetComponentInChildren<SplineMeshDeformer>();
+            float tube = deformer != null && deformer.TubeRadius > 0f ? deformer.TubeRadius : 0.22f;
+            touch = tube * 1.6f * Mathf.Abs(t.lossyScale.x);
+            var spline = rod.splineContainer.Spline;
+            float length = spline.GetLength();
+            for (float d = 0f; d <= length + 0.025f; d += 0.05f)
+            {
+                float distance = Mathf.Min(d, length);
+                float time = SplineUtility.GetNormalizedInterpolation(spline, distance, PathIndexUnit.Distance);
+                points.Add((Vector3)rod.splineContainer.EvaluatePosition(time) - depthOffset);
+                distances.Add(distance);
+            }
+
+            int count = SplineUtility.GetSubdivisionCount(length, 4);
+            _coarse = new float3[count];
+            _refined = new float3[count - 1][];
+            _searchBounds = new Rect[count - 1];
+            for (int i = 0; i < count; i++)
+                _coarse[i] = SplineUtility.EvaluatePosition(spline, i / (count - 1f));
+            for (int i = 0; i < count - 1; i++)
+            {
+                float start = i / (count - 1f);
+                float span = (i + 1) / (count - 1f) - start;
+                int fineCount = SplineUtility.GetSubdivisionCount(length * span, 4);
+                var fine = new float3[fineCount];
+                for (int j = 0; j < fineCount; j++)
+                    fine[j] = SplineUtility.EvaluatePosition(spline, start + span * (j / (fineCount - 1f)));
+                _refined[i] = fine;
+                Vector2 min = new Vector2(float.PositiveInfinity, float.PositiveInfinity);
+                Vector2 max = new Vector2(float.NegativeInfinity, float.NegativeInfinity);
+                foreach (var p in fine)
+                {
+                    Vector2 projected = Project(localToWorld.MultiplyPoint3x4((Vector3)p) - depthOffset);
+                    min = Vector2.Min(min, projected);
+                    max = Vector2.Max(max, projected);
+                }
+                _searchBounds[i] = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+            }
+        }
+
+        private Vector2 Project(Vector3 point) => new Vector2(Vector3.Dot(point, _right), Vector3.Dot(point, _up));
+
+        public bool MayTouch(Vector3 point, float radius)
+        {
+            Vector2 p = Project(point);
+            float margin = radius + 0.0001f;
+            // The final nearest point lies on one of these prepared line segments.
+            // Their projected bounds can reject distant queries without changing the search.
+            foreach (var bounds in _searchBounds)
+                if (p.x >= bounds.xMin - margin && p.x <= bounds.xMax + margin &&
+                    p.y >= bounds.yMin - margin && p.y <= bounds.yMax + margin) return true;
+            return false;
+        }
+
+        private static int NearestSegment(float3[] samples, float3 query, out float3 nearest)
+        {
+            float best = float.PositiveInfinity;
+            nearest = float.PositiveInfinity;
+            int segment = 0;
+            for (int i = 1; i < samples.Length; i++)
+            {
+                float3 point = SplineMath.PointLineNearestPoint(query, samples[i - 1], samples[i], out _);
+                float distance = math.distancesq(point, query);
+                if (distance < best)
+                {
+                    best = distance;
+                    nearest = point;
+                    segment = i - 1;
+                }
+            }
+            return segment;
+        }
+
+        public Vector3 Nearest(Vector3 boardPoint)
+        {
+            float3 query = worldToLocal.MultiplyPoint3x4(boardPoint + depthOffset);
+            int segment = NearestSegment(_coarse, query, out _);
+            NearestSegment(_refined[segment], query, out float3 nearest);
+            return localToWorld.MultiplyPoint3x4((Vector3)nearest) - depthOffset;
+        }
+    }
+
+    /// <summary>Call after all level pipes are positioned, before any intro scales them.</summary>
+    public static void PrepareCrossings(IReadOnlyList<RodGenerator> rods)
+    {
+        foreach (var rod in rods)
+        {
+            if (rod == null || rod.splineContainer == null) continue;
+            rod._crossingGeometry = new CrossingGeometry(rod);
+        }
+        foreach (var rod in rods)
+            if (rod != null) rod.BuildCrossings(rods);
+    }
     
     private Spline _spline;
     
@@ -161,6 +281,9 @@ public class RodGenerator : MonoBehaviour
     {
         if (IsSpawned) return;
         _spline = splineContainer.Spline;
+        // Scene-authored pipes also need their full-size geometry captured before
+        // the first pipe starts scaling. The level loader prepares its own group.
+        if (_crossingGeometry == null) PrepareCrossings(All);
         EnsureClickSetup();
         CreateBead(); 
         CreateLocks();
@@ -474,55 +597,99 @@ public class RodGenerator : MonoBehaviour
         bead.BumpTo(target, dir, onHit);
     }
 
-    /// <summary>
-    /// Points along this pipe where another pipe crosses it as seen from the camera (depth ignored, so it
-    /// works whichever pipe lies on top). Cached once every pipe is placed and the intro is over.
-    /// </summary>
+    /// <summary>Crossings use the fixed board geometry, independent of intro/fall transforms.</summary>
     private List<Crossing> Crossings()
     {
-        if (_crossings != null) return _crossings;
-        var result = new List<Crossing>();
-        if (_spline == null || splineContainer == null) return result;
-
-        bool ready = IsSpawned && !IsIntroPlaying;
-        var cam = Camera.main;
-        Vector3 n = cam != null ? cam.transform.forward : splineContainer.transform.forward;
-        float tube = 0.22f;
-        var deformer = GetComponentInChildren<SplineMeshDeformer>();
-        if (deformer != null && deformer.TubeRadius > 0f) tube = deformer.TubeRadius;
-        float touch = tube * 1.6f * Mathf.Abs(splineContainer.transform.lossyScale.x);
-        const float step = 0.05f;
-
-        foreach (var r in All)
+        if (_crossings == null)
         {
-            if (r == null || r == this || r.splineContainer == null || r.IsCleared) continue;
-            if (!r.IsSpawned || r.IsIntroPlaying) ready = false;
-            var rt = r.splineContainer.transform;
+            if (_crossingGeometry == null) PrepareCrossings(All);
+            else BuildCrossings(All);
+        }
+        return _crossings;
+    }
+
+    private void BuildCrossings(IReadOnlyList<RodGenerator> rods)
+    {
+        var result = new List<Crossing>();
+        _crossings = result;
+        var source = _crossingGeometry;
+        if (source == null) return;
+        var cam = Camera.main;
+        Vector3 normal = cam != null ? cam.transform.forward : splineContainer.transform.forward;
+        foreach (var rod in rods)
+        {
+            if (rod == null || rod == this || rod._crossingGeometry == null || rod.IsCleared) continue;
+            var target = rod._crossingGeometry;
             bool inRun = false;
             float best = float.MaxValue, bestD = 0f;
-            for (float d = 0f; d <= _splineLength + step * 0.5f; d += step)
+            for (int i = 0; i < source.points.Count; i++)
             {
-                Evaluate(Mathf.Min(d, _splineLength), out var p, out _);
-                Vector3 query = p - DepthOffset + r.DepthOffset;
-                SplineUtility.GetNearestPoint(r.splineContainer.Spline, (float3)rt.InverseTransformPoint(query), out float3 nearest, out _, 4, 2);
-                Vector3 v = rt.TransformPoint((Vector3)nearest) - r.DepthOffset - (p - DepthOffset);
-                v -= Vector3.Dot(v, n) * n;                       // distance on screen, not in depth
-                float dist = v.magnitude;
-                if (dist < touch)
+                Vector3 point = source.points[i];
+                float distance = float.PositiveInfinity;
+                if (target.MayTouch(point, source.touch))
                 {
-                    if (!inRun || dist < best) { best = dist; bestD = Mathf.Min(d, _splineLength); }
+                    Vector3 v = target.Nearest(point) - point;
+                    v -= Vector3.Dot(v, normal) * normal;
+                    distance = v.magnitude;
+                }
+                if (distance < source.touch)
+                {
+                    if (!inRun || distance < best) { best = distance; bestD = source.distances[i]; }
                     inRun = true;
                 }
                 else if (inRun)
                 {
-                    result.Add(new Crossing { rod = r, distance = bestD });
-                    inRun = false; best = float.MaxValue;
+                    result.Add(new Crossing { rod = rod, distance = bestD });
+                    inRun = false;
+                    best = float.MaxValue;
                 }
             }
-            if (inRun) result.Add(new Crossing { rod = r, distance = bestD });
+            if (inRun) result.Add(new Crossing { rod = rod, distance = bestD });
         }
-        if (ready) _crossings = result;
-        return result;
+    }
+
+    /// <summary>A contact shadow below the upper pipe at each distinct crossing.</summary>
+    public void CreateCrossingShadows()
+    {
+        if (_crossingShadowPrefab == null)
+            _crossingShadowPrefab = Resources.Load<GameObject>("NutsAwayPipeShadow");
+        if (_crossingShadowPrefab == null || splineContainer == null) return;
+        var camera = Camera.main;
+        Vector3 normal = camera != null ? -camera.transform.forward : -splineContainer.transform.forward;
+        var deformer = GetComponentInChildren<SplineMeshDeformer>();
+        float radius = deformer != null && deformer.TubeRadius > 0f ? deformer.TubeRadius : 0.22f;
+        float worldRadius = radius * Mathf.Abs(splineContainer.transform.lossyScale.x);
+        var placed = new List<Vector3>();
+        var shadows = new List<PipeCrossingShadow>();
+        var spline = splineContainer.Spline;
+        foreach (var crossing in Crossings())
+        {
+            var lower = crossing.rod;
+            if (lower == null || Vector3.Dot(DepthOffset - lower.DepthOffset, normal) <= 0.0001f) continue;
+            float t = SplineUtility.GetNormalizedInterpolation(spline, crossing.distance, PathIndexUnit.Distance);
+            splineContainer.Evaluate(t, out float3 point, out float3 tangent, out _);
+            Vector3 position = (Vector3)point - normal * (worldRadius + 0.01f * Mathf.Abs(transform.lossyScale.x));
+            bool duplicate = false;
+            for (int i = 0; i < placed.Count; i++)
+                if ((placed[i] - position).sqrMagnitude < worldRadius * worldRadius)
+                {
+                    shadows[i].AddLowerPipe(lower);
+                    duplicate = true;
+                    break;
+                }
+            if (duplicate) continue;
+            placed.Add(position);
+            Vector3 along = Vector3.ProjectOnPlane((Vector3)tangent, normal);
+            if (along.sqrMagnitude < 0.0001f) along = camera != null ? camera.transform.up : transform.up;
+            var holder = new GameObject("Crossing shadow");
+            holder.transform.SetParent(transform, false);
+            // The imported FBX face points along local +Z; face it towards the camera.
+            holder.transform.SetPositionAndRotation(position, Quaternion.LookRotation(normal, along));
+            Instantiate(_crossingShadowPrefab, holder.transform, false);
+            var shadow = holder.AddComponent<PipeCrossingShadow>();
+            shadow.Initialize(this, lower);
+            shadows.Add(shadow);
+        }
     }
 
     /// <summary>First pipe distance (towards dir) where one of this nut's blocking pipes crosses this pipe; -1 = none.</summary>
@@ -781,6 +948,7 @@ public class RodGenerator : MonoBehaviour
         foreach (var renderer in GetComponentsInChildren<Renderer>())
         {
             if (!renderer.enabled) continue;
+            if (renderer.GetComponentInParent<PipeCrossingShadow>() != null) continue;
             if (!hasBounds) { bounds = renderer.bounds; hasBounds = true; }
             else bounds.Encapsulate(renderer.bounds);
         }

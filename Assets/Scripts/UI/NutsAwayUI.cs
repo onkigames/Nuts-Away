@@ -74,6 +74,9 @@ public class NutsAwayUI : MonoBehaviour
     [SerializeField] private RectTransform settingsPopup;
     [SerializeField] private Button closeButton, resumeButton, restartLevelButton;
     [SerializeField] private Button levelsButton;
+    [SerializeField] private Button syncButton;
+    [SerializeField] private TMP_Text syncStatusText;
+    private bool _syncInProgress;
     [SerializeField] private UI.LevelsPanel levelsPanel;
     [SerializeField] private Button soundButton, musicButton, hapticsButton;
     [SerializeField] private Image soundImage, musicImage, hapticsImage;
@@ -118,6 +121,7 @@ public class NutsAwayUI : MonoBehaviour
         Hook(resumeButton, CloseSettings);
         Hook(restartLevelButton, Restart);
         Hook(levelsButton, OpenLevels);
+        Hook(syncButton, SyncLevels);
         Hook(soundButton, () => { GameSettings.Sound = !GameSettings.Sound; RefreshToggles(); });
         Hook(musicButton, () => { GameSettings.Music = !GameSettings.Music; RefreshToggles(); });
         Hook(hapticsButton, () => { GameSettings.Haptics = !GameSettings.Haptics; RefreshToggles(); });
@@ -133,7 +137,8 @@ public class NutsAwayUI : MonoBehaviour
     private IEnumerator ApplyLevelWhenReady()
     {
         float wait = 0f;
-        while ((loader == null || loader.CurrentLevel == null) && wait < 1f)
+        while ((loader == null || loader.CurrentLevel == null) &&
+               (wait < 1f || (loader != null && loader.IsSyncingLevels)))
         {
             if (loader == null) loader = NutsAwayLevelLoader.Instance;
             wait += Time.unscaledDeltaTime;
@@ -244,6 +249,34 @@ public class NutsAwayUI : MonoBehaviour
         levelsPanel.Open();
     }
 
+    public void SyncLevels()
+    {
+        if (_syncInProgress) return;
+        if (loader == null) loader = NutsAwayLevelLoader.Instance;
+        if (loader == null) return;
+        StartCoroutine(SyncLevelsRoutine());
+    }
+
+    private IEnumerator SyncLevelsRoutine()
+    {
+        _syncInProgress = true;
+        if (syncButton != null) syncButton.interactable = false;
+        if (syncStatusText != null) syncStatusText.text = "Downloading levels...";
+        bool success = false;
+        string message = "Could not sync. Try again.";
+        yield return loader.DownloadAndApplyLevels((ok, result) => { success = ok; message = result; });
+        _syncInProgress = false;
+        if (syncButton != null) syncButton.interactable = true;
+        if (syncStatusText != null) syncStatusText.text = message;
+        if (!success) yield break;
+        // The network coroutine also runs while the settings menu has timeScale at zero.
+        DOTween.Kill(settingsGroup);
+        HideInstant(settingsGroup);
+        IsPaused = false;
+        Time.timeScale = 1f;
+        ApplyLevel();
+    }
+
     private void RefreshToggles()
     {
         if (soundImage != null) soundImage.sprite = GameSettings.Sound ? soundOn : soundOff;
@@ -309,6 +342,8 @@ public class NutsAwayUI : MonoBehaviour
             if (resumeButton == null) resumeButton = ButtonByName(popupT, "Resume", null);
             if (restartLevelButton == null) restartLevelButton = ButtonByName(popupT, "Restart", null);
             if (levelsButton == null) levelsButton = ButtonByName(popupT, "Levels", null);
+            if (syncButton == null) syncButton = ButtonByName(popupT, "Sync", null);
+            if (syncStatusText == null) syncStatusText = FindByName(popupT, "Sync Status", null, true)?.GetComponent<TMP_Text>();
             if (soundButton == null) soundButton = ButtonByName(popupT, "Sound", null);
             if (musicButton == null) musicButton = ButtonByName(popupT, "Music", null);
             if (hapticsButton == null) hapticsButton = ButtonByName(popupT, "Haptics", null);

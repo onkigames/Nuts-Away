@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.Splines;
 
 
-public class NutsAwayLevelLoader : MonoBehaviour
+public partial class NutsAwayLevelLoader : MonoBehaviour
 {
     public static NutsAwayLevelLoader Instance;
     [Header("Data")]
@@ -109,6 +109,7 @@ public class NutsAwayLevelLoader : MonoBehaviour
  
 
     public int LevelIndex => levelIndex;
+    public bool LoadsOnStart => loadOnStart;
     public int LevelCount => _pack == null ? 0 : (maxLevels > 0 ? Mathf.Min(maxLevels, _pack.levels.Length) : _pack.levels.Length);
     public LevelData CurrentLevel { get; private set; }
     public IReadOnlyList<LevelData> AuthoredLevels => EnsurePack() ? _pack.levels : Array.Empty<LevelData>();
@@ -148,14 +149,19 @@ public class NutsAwayLevelLoader : MonoBehaviour
         if(Input.GetKeyDown(KeyCode.B))Previous();
     }
 
-    private void Start()
+    private System.Collections.IEnumerator Start()
     {
+        if (syncOnlineLevels) yield return SyncOnlineLevels();
+        // Inspectors may have populated the bundled pack while the request was in flight.
+        if (syncOnlineLevels && CurrentLevel == null) _pack = null;
         if (loadOnStart) Load(levelIndex);
+        if (syncOnlineLevels) StartCoroutine(PollOnlineLevels());
     }
 
     private bool EnsurePack()
     {
         if (_pack != null && _pack.levels != null && _pack.levels.Length > 0) return true;
+        if (Application.isPlaying && syncOnlineLevels && TryLoadOnlinePack()) return true;
         if (levelsJson == null) { Debug.LogError("[NutsAway] No level JSON assigned", this); return false; }
         try { _pack = ParsePack(levelsJson.text); }
         catch (Exception e) { Debug.LogError("[NutsAway] Level JSON: " + e.Message, this); _pack = null; }
@@ -268,6 +274,8 @@ public class NutsAwayLevelLoader : MonoBehaviour
             var d = level.pipes[p];
             byIndex[p].SetBlockers(Rods(d.exit, byIndex), Rods(d.exitEnd, byIndex), Rods(d.path, byIndex), Rods(d.pathEnd, byIndex));
         }
+        RodGenerator.PrepareCrossings(_pipes);
+        foreach (var rod in _pipes) rod.CreateCrossingShadows();
         // 1) empty pipes pop in one after another, 2) then the nuts screw on
         float pipesDone = 0f;
         for (int p = 0; p < _pipes.Count; p++)
@@ -446,10 +454,10 @@ public class NutsAwayLevelLoader : MonoBehaviour
         var spline = container.Spline;
         spline.Clear();
         var positions = new List<Vector3>(px.Count);
+        var rootToContainer = PipeMeshBakeKey.Between(root, container.transform);
         foreach (var p in px)
         {
-            Vector3 world = root.TransformPoint(ToBoard(p));
-            positions.Add(container.transform.InverseTransformPoint(world));
+            positions.Add(rootToContainer.MultiplyPoint3x4(ToBoard(p)));
         }
         for (int i = 0; i < positions.Count; i++)
         {
@@ -495,6 +503,39 @@ public class NutsAwayLevelLoader : MonoBehaviour
         }
         return rod;
     }
+
+#if UNITY_EDITOR
+    /// <summary>Prepare all authored layouts without spawning nuts or changing the scene's level.</summary>
+    public void BakePipeMeshes(Action<SplineMeshDeformer> save)
+    {
+        _pack = null; // Level JSON may have been edited since the preceding bake.
+        if (!EnsurePack() || pipePrefab == null) return;
+        var previousCenter = _center;
+        var root = new GameObject("[Pipe mesh baking]") { hideFlags = HideFlags.HideAndDontSave };
+        try
+        {
+            foreach (var level in _pack.levels)
+            {
+                _center = level.viewBox.width > 0f ? level.viewBox.center : boardCenterPx;
+                for (int i = 0; i < level.pipes.Length; i++)
+                {
+                    var rod = BuildPipe(level.pipes[i], root.transform, i);
+                    if (rod == null) continue;
+                    try
+                    {
+                        foreach (var deformer in rod.GetComponentsInChildren<SplineMeshDeformer>()) save(deformer);
+                    }
+                    finally { DestroyImmediate(rod.gameObject); }
+                }
+            }
+        }
+        finally
+        {
+            _center = previousCenter;
+            DestroyImmediate(root);
+        }
+    }
+#endif
 
     /// <summary>
     /// Replaces runs of points that turn more sharply than the bend radius allows (average radius below it)

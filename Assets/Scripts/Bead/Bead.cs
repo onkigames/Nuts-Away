@@ -16,9 +16,9 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     [SerializeField] private ColorSO _colorSO;
     [Header("Feel")]
     [SerializeField] private float exitOvershoot = 0.28f;
-    [Tooltip("Seconds the nut waits just outside the pipe end before it flies (0 = flies straight off)")]
+    [Tooltip("Seconds the nut waits after reaching Exit Hold Distance, before it flies (0 = no pause)")]
     [SerializeField] private float exitHold = 0.18f;
-    [Tooltip("With Exit Hold: how much further past the pipe end (pipe units) the nut slides before it waits")]
+    [Tooltip("How much further past the pipe exit (pipe units) the nut moves before the Exit Hold interval starts")]
     [SerializeField] private float exitHoldDistance = 0.5f;
     [SerializeField] private float flySpeed = 14f;
     [SerializeField] private float flyArc = 0.85f;
@@ -106,6 +106,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     private void RefreshColor()
     {
         colorRenderer.sharedMaterial = _colorSO.GetNutMaterial(colorType);
+        hiddenParticle.startColor =  _colorSO.GetNutMaterial(colorType).color;
         hiddenGameObject.SetActive(hidden);
         modelGameObject.SetActive(!hidden);
         //NutColors.Apply(colorRenderers, hidden ? NutColors.Hidden : NutColors.Get(colorType));
@@ -119,6 +120,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         RefreshColor();
         if (IsEntering) return;   // revealed while screwing on: no punch, the intro owns the scale
         hiddenParticle.Play();
+       
         //NutsAwayFx.Play(NutsAwayFx.Fx.HiddenOpen, transform.position, transform);
         transform.DOKill();
         transform.localScale = _baseScale;
@@ -228,26 +230,24 @@ public class Bead : MonoBehaviour, IPointerClickHandler
             })
             .SetEase(Ease.Linear));
         float departSpeed = releaseSpeed;
+        float glide = Mathf.Max(0f, exitHoldDistance);
+        if (glide > 0.001f)
+        {
+            // Keep moving at the exit speed until the hold point. Decelerating
+            // here made the end of this motion feel like extra waiting time.
+            float glideTime = glide / Mathf.Max(0.1f, releaseSpeed);
+            float spinRate = spinAngle / Mathf.Max(0.001f, travel);
+            float spinAtEnd = spinFrom - spinSign * 12f + spinSign * spinAngle;
+            seq.Append(DOVirtual.Float(0f, 1f, glideTime, t =>
+                {
+                    float moved = glide * t;
+                    _spin = spinAtEnd + spinSign * spinRate * moved;
+                    SetDistance(end + dir * moved);
+                })
+                .SetEase(Ease.Linear));
+        }
         if (exitHold > 0f)
         {
-            // keep sliding off the end with the same speed and let friction stop it (no hard brake),
-            // wait a moment, then fly from rest
-            float glide = Mathf.Max(0f, exitHoldDistance);
-            float spinRate = spinAngle / Mathf.Max(0.001f, travel);   // degrees per unit, like on the pipe
-            if (glide > 0.001f)
-            {
-                float glideTime = Mathf.Clamp(2f * glide / Mathf.Max(0.1f, releaseSpeed), 0.16f, 0.45f);
-                float glideFrom = end;
-                float spinAtEnd = spinFrom - spinSign * 12f + spinSign * spinAngle;
-                seq.Append(DOVirtual.Float(0f, 1f, glideTime, t =>
-                    {
-                        float k = 1f - (1f - t) * (1f - t);   // decelerates to zero
-                        float moved = glide * k;
-                        _spin = spinAtEnd + spinSign * spinRate * moved;
-                        SetDistance(glideFrom + dir * moved);
-                    })
-                    .SetEase(Ease.Linear));
-            }
             seq.AppendInterval(exitHold);
             departSpeed = 0f;
         }
@@ -378,6 +378,11 @@ public class Bead : MonoBehaviour, IPointerClickHandler
             NutsAwaySfx.Play(NutsAwaySfx.Sfx.NutIn);   
             Vector3 from = transform.localPosition;
             bool onStand = target.GetComponentInParent<NutBox>() == null;  
+            if (onStand)
+            {
+                var slot = target.GetComponentInParent<ExtraSlot>();
+                slot.PlayStandHit();
+            }
             float roll = onStand ? slotNutRollZ : 0f;
             _tween = DOVirtual.Float(0f, 1f, Mathf.Max(0.05f, postScrewTime), s =>
                 {
@@ -389,13 +394,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
                 {
                     transform.localPosition = Vector3.zero;
                     transform.localRotation = Quaternion.Euler(0f, 0f, roll);
-                    if (onStand)
-                    {
-                        var slot = target.GetComponentInParent<ExtraSlot>();
-                        var point = slot != null ? slot.ParticlePoint : null;
-                        if (point != null)
-                            NutsAwayFx.Play(NutsAwayFx.Fx.StandHit, point.position, point);
-                    }
+                   
                     Land(false);
                     onLanded?.Invoke();
                 })
@@ -487,7 +486,11 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     private void WrongTapFx(int dir)
     {
         float half = transform.lossyScale.z * 0.25f;
-        NutsAwayFx.Play(NutsAwayFx.Fx.WrongTapHit, transform.position + transform.forward * dir * half, transform);
+        // Follow the pipe tangent without inheriting the nut's screw spin.
+        parentRod.Evaluate(Distance, out var position, out var pipeRotation);
+        Vector3 direction = pipeRotation * Vector3.forward * dir;
+        Quaternion rotation = Quaternion.LookRotation(direction, pipeRotation * Vector3.up);
+        NutsAwayFx.Play(NutsAwayFx.Fx.WrongTapHit, position + direction * half, transform, rotation);
     }
 
     public void Bump(int dir)

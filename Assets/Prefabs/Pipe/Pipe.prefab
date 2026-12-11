@@ -197,14 +197,14 @@ MonoBehaviour:
   sourceMesh: {fileID: -239613127007452020, guid: 6706182193835fa4fb1e8f264e6e23c4, type: 3}
   lengthAxis: 6
   pieceLength: 0.195
-  scale: 1.2
+  scale: 1.7
   sampleStep: 0.02
   smoothTightBends: 0
   smoothBendFrom: 2.4
   smoothBendFull: 1.4
   smoothElbowRadius: 0.9
   capEnds: 1
-  capMesh: {fileID: 2841639604889648876, guid: 9aa91f285e7e5fc4db4417d52e6dc694, type: 3}
+  capMesh: {fileID: 2841639604889648876, guid: 332c06d3d2f8bcc479ae6b6090ce86c7, type: 3}
   capToTube: 1
   capRoundness: 1
   capRadius: 0.92
