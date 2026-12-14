@@ -141,10 +141,30 @@ public class NutBox : MonoBehaviour
     public void OnNutLanded()
     {
         Landed++;
-      
-        _hit?.Complete();
-        _hit = PunchFromCenter(new Vector3(0.09f, -0.07f, 0.09f), 0.28f, 5, 0.6f).SetLink(gameObject);
+        PlayLandingResponse();
         TryPlayComplete();
+    }
+
+    private void PlayLandingResponse()
+    {
+        // A burst shares one response: never snap an unfinished punch back to its start.
+        if (_hit != null && _hit.IsActive()) return;
+        Vector3 scale = transform.localScale;
+        Vector3 position = transform.position - CenterOffset(scale);
+        // Landed nuts inherit the same centred pulse through the box's slot hierarchy.
+        _hit = DOVirtual.Float(0f, 1f, 0.18f, t =>
+            {
+                float pulse = Mathf.Sin(t * Mathf.PI);
+                pulse *= pulse; // zero velocity at both ends, with no repeated wobble
+                SetCenteredPose(position, Vector3.Scale(scale,
+                    new Vector3(1f + 0.025f * pulse, 1f - 0.02f * pulse, 1f + 0.025f * pulse)));
+            })
+            .SetEase(Ease.Linear)
+            .OnKill(() =>
+            {
+                if (this != null) SetCenteredPose(position, scale);
+            })
+            .SetLink(gameObject);
     }
     
     public void MarkCompleted(Vector3 exitPosition, Action onGone)
@@ -317,7 +337,8 @@ public class NutBox : MonoBehaviour
     {
         var model = ModelRoot();
         if (model == null || slots == null || slots.Length < Capacity) return;
-        if (FindPegs(model).Length < Capacity) return;
+        var pegs = FindPegs(model);
+        if (pegs.Length < Capacity) return;
 
         Vector3 slotSpread = RowDirection();
         Vector3 slotMid = Vector3.zero;
@@ -335,7 +356,6 @@ public class NutBox : MonoBehaviour
         if (targetSpread.sqrMagnitude < 1e-6f) return;
 
         // current peg axis + spread
-        var pegs = FindPegs(model);
         Vector3 axis = Vector3.zero;
         foreach (var p in pegs) axis += (p.tip - p.root).normalized;
         axis.Normalize();

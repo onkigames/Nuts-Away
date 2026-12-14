@@ -110,6 +110,8 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
 
     public int LevelIndex => levelIndex;
     public bool LoadsOnStart => loadOnStart;
+    public bool IsLoading { get; private set; }
+    private int _loadVersion;
     public int LevelCount => _pack == null ? 0 : (maxLevels > 0 ? Mathf.Min(maxLevels, _pack.levels.Length) : _pack.levels.Length);
     public LevelData CurrentLevel { get; private set; }
     public IReadOnlyList<LevelData> AuthoredLevels => EnsurePack() ? _pack.levels : Array.Empty<LevelData>();
@@ -130,6 +132,8 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
 #endif
     /// <summary>Scale the board got to fit this level (1 = not shrunk). Boxes and slots are not scaled by it.</summary>
     public float BoardFit { get; private set; } = 1f;
+    public Transform BoardRoot => boardRoot != null ? boardRoot : transform;
+    public float BoardZoom => GetComponent<NutsAwayBoardZoom>() != null ? GetComponent<NutsAwayBoardZoom>().Zoom : 1f;
     public IReadOnlyList<RodGenerator> Pipes => _pipes;
     public event Action<LevelData> LevelLoaded;
 
@@ -139,7 +143,9 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
     private void Awake()
     {
         Instance = this;
+        IsLoading = loadOnStart;
         Data.Init();
+        if (GetComponent<NutsAwayBoardZoom>() == null) gameObject.AddComponent<NutsAwayBoardZoom>();
     }
 
     private void Update()
@@ -151,10 +157,23 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
 
     private System.Collections.IEnumerator Start()
     {
-        if (syncOnlineLevels) yield return SyncOnlineLevels();
-        // Inspectors may have populated the bundled pack while the request was in flight.
-        if (syncOnlineLevels && CurrentLevel == null) _pack = null;
-        if (loadOnStart) Load(levelIndex);
+        IsLoading = loadOnStart;
+        int startupVersion = _loadVersion;
+        try
+        {
+            // Let the first UI frame render before startup work begins.
+            yield return null;
+            if (syncOnlineLevels) yield return SyncOnlineLevels();
+            // CurrentLevel can survive a Play restart when Domain/Scene Reload
+            // are disabled. Only an actual Load during this startup supersedes it.
+            if (syncOnlineLevels && startupVersion == _loadVersion) _pack = null;
+            if (loadOnStart && startupVersion == _loadVersion)
+            {
+                int version = ++_loadVersion;
+                yield return BuildLevel(levelIndex, true, version);
+            }
+        }
+        finally { IsLoading = false; }
         if (syncOnlineLevels) StartCoroutine(PollOnlineLevels());
     }
 
@@ -220,8 +239,18 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
 
     public void Load(int index)
     {
-        if (!EnsurePack()) return;
-        if (pipePrefab == null) { Debug.LogError("[NutsAway] Pipe prefab missing", this); return; }
+        int version = ++_loadVersion;
+        IsLoading = true;
+        var build = BuildLevel(index, false, version);
+        try { while (build.MoveNext()) { } }
+        finally { (build as IDisposable)?.Dispose(); IsLoading = false; }
+    }
+
+    private System.Collections.IEnumerator BuildLevel(int index, bool spreadWork, int version)
+    {
+        if (!EnsurePack()) yield break;
+        GetComponent<NutsAwayBoardZoom>()?.ResetZoom();
+        if (pipePrefab == null) { Debug.LogError("[NutsAway] Pipe prefab missing", this); yield break; }
 
       
         int total = _pack.levels.Length;
@@ -230,7 +259,7 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
         {
             Debug.LogError("[NutsAway] No playable levels: json=" + (levelsJson != null ? levelsJson.name : "null") +
                            " levels=" + total + " maxLevels=" + maxLevels, this);
-            return;
+            yield break;
         }
         Data.Level = Mathf.Max(1, index);
         int zeroBased = ResolveLevelIndex(Data.Level, count);
@@ -261,22 +290,59 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
         BoardFit = fit;
 
         var byIndex = new RodGenerator[level.pipes.Length];
+        var loadingRenderers = new List<Renderer>();
+        void HideWhileBuilding(RodGenerator rod)
+        {
+            if (!spreadWork || rod == null) return;
+            foreach (var renderer in rod.GetComponentsInChildren<Renderer>())
+                if (renderer.enabled) { loadingRenderers.Add(renderer); renderer.enabled = false; }
+        }
         for (int p = 0; p < level.pipes.Length; p++)
         {
             var rod = BuildPipe(level.pipes[p], root, p);
             byIndex[p] = rod;
             if (rod != null) _pipes.Add(rod);
+            HideWhileBuilding(rod);
+            if (spreadWork)
+            {
+                yield return null;
+                if (version != _loadVersion) yield break;
+            }
         }
         SeparateCrossingPipes(root);
+        if (spreadWork)
+        {
+            yield return null;
+            if (version != _loadVersion) yield break;
+        }
         for (int p = 0; p < level.pipes.Length; p++)
         {
             if (byIndex[p] == null) continue;
             var d = level.pipes[p];
             byIndex[p].SetBlockers(Rods(d.exit, byIndex), Rods(d.exitEnd, byIndex), Rods(d.path, byIndex), Rods(d.pathEnd, byIndex));
         }
-        RodGenerator.PrepareCrossings(_pipes);
-        foreach (var rod in _pipes) rod.CreateCrossingShadows();
+        if (spreadWork)
+        {
+            var preparation = RodGenerator.PrepareCrossingsInFrames(_pipes);
+            while (preparation.MoveNext())
+            {
+                yield return preparation.Current;
+                if (version != _loadVersion) yield break;
+            }
+        }
+        else RodGenerator.PrepareCrossings(_pipes);
+        foreach (var rod in _pipes)
+        {
+            rod.CreateCrossingShadows();
+            HideWhileBuilding(rod);
+            if (spreadWork)
+            {
+                yield return null;
+                if (version != _loadVersion) yield break;
+            }
+        }
         // 1) empty pipes pop in one after another, 2) then the nuts screw on
+        foreach (var renderer in loadingRenderers) if (renderer != null) renderer.enabled = true;
         float pipesDone = 0f;
         for (int p = 0; p < _pipes.Count; p++)
             pipesDone = Mathf.Max(pipesDone, p * pipeIntroStagger + _pipes[p].AppearDuration);
@@ -442,6 +508,8 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
         SplineMeshDeformer.DeferInitialRebuild = true;
         try { rod = Instantiate(pipePrefab, root); }
         finally { SplineMeshDeformer.DeferInitialRebuild = previousDefer; }
+        // The loader must finish every pipe's blockers before Start can spawn nuts.
+        rod.DeferAutomaticSpawn = true;
         rod.name = "Pipe " + (order + 1) + (string.IsNullOrEmpty(data.name) ? "" : " · " + data.name);
         rod.transform.localPosition = Vector3.zero;
         rod.transform.localRotation = Quaternion.identity;

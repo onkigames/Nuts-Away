@@ -98,6 +98,7 @@ public class RodGenerator : MonoBehaviour
     
     public SplineContainer SplineContainer { get => splineContainer; set => splineContainer = value; }
     public float Length => _splineLength;
+    public bool HasExitingBeads => _exitingBeads.Count > 0;
     // Visual separation must not change the level's original crossing/blocking rules.
     internal Vector3 DepthOffset { get; set; }
     public IReadOnlyList<Bead> Beads => beads;
@@ -247,6 +248,22 @@ public class RodGenerator : MonoBehaviour
         foreach (var rod in rods)
             if (rod != null) rod.BuildCrossings(rods);
     }
+
+    internal static System.Collections.IEnumerator PrepareCrossingsInFrames(IReadOnlyList<RodGenerator> rods)
+    {
+        foreach (var rod in rods)
+        {
+            if (rod == null || rod.splineContainer == null) continue;
+            rod._crossingGeometry = new CrossingGeometry(rod);
+            yield return null;
+        }
+        foreach (var rod in rods)
+        {
+            if (rod == null) continue;
+            rod.BuildCrossings(rods);
+            yield return null;
+        }
+    }
     
     private Spline _spline;
     
@@ -258,8 +275,10 @@ public class RodGenerator : MonoBehaviour
     
     void Start()
     {
-        if (!IsSpawned) Spawn();
+        if (!IsSpawned && !DeferAutomaticSpawn) Spawn();
     }
+
+    internal bool DeferAutomaticSpawn { get; set; }
 
     private void OnEnable() { if (!All.Contains(this)) All.Add(this); _crossings = null; }
     private void OnDisable() { All.Remove(this); }
@@ -524,6 +543,7 @@ public class RodGenerator : MonoBehaviour
 
     public void Tap(Bead bead)
     {
+        if (NutsAwayLevelLoader.Instance != null && NutsAwayLevelLoader.Instance.IsLoading) return;
         if (bead.IsExiting || IsIntroPlaying) return;
         if (NutsAwayGame.Instance != null) { NutsAwayGame.Instance.TryRescue(this, bead); return; }
 
@@ -537,6 +557,8 @@ public class RodGenerator : MonoBehaviour
     [SerializeField] private float nutContact = 0.8f;
     [Tooltip("Distance from a lock's centre where a nut touches it")]
     [SerializeField] private float lockContact = 0.6f;
+    [Tooltip("Distance from the closed pipe end where a nut touches the End Cube")]
+    [SerializeField] private float capContact = 0.6f;
 
     /// <summary>
     /// Wrong tap: the nut runs to whatever keeps it in (the nut in front, a lock, a crossing pipe or the
@@ -546,6 +568,14 @@ public class RodGenerator : MonoBehaviour
     {
         if (bead == null || bead.IsMoving || bead.IsExiting) return;
         int dir = PreferredDir(bead);
+        // The nut nearest a closed end can hit that cap even while other nuts
+        // remain towards the open exit. Never pass a nut or lock to reach it.
+        bool canHitStartCap = _startCap != null && PathClear(bead, -1);
+        bool canHitEndCap = _endCap != null && PathClear(bead, 1);
+        if (canHitStartCap && canHitEndCap)
+            dir = bead.Distance <= _splineLength * 0.5f ? -1 : 1;
+        else if (canHitStartCap) dir = -1;
+        else if (canHitEndCap) dir = 1;
         float best = float.MaxValue;
         Bead hitBead = null;
         RodLock hitLock = null;
@@ -590,11 +620,22 @@ public class RodGenerator : MonoBehaviour
             // a crossing pipe (or a blocked exit): stop where the pipes touch, else at the end
             float cross = crossAhead;
             float end = dir > 0 ? _splineLength : 0f;
-            target = cross >= 0f ? cross - dir * nutContact * 0.5f : end - dir * nutContact * 0.5f;
+            var cap = dir > 0 ? _endCap : _startCap;
+            float contact = cap != null ? Mathf.Max(0f, capContact - capOffset) : nutContact * 0.5f;
+            target = cross >= 0f ? cross - dir * nutContact * 0.5f : end - dir * contact;
             if ((target - bead.Distance) * dir < 0f) target = bead.Distance;
-            onHit = null;
+            onHit = cross < 0f && cap != null ? (System.Action)(() =>
+            {
+                if (cap == null) return;
+                cap.transform.DOComplete();
+                cap.transform.DOPunchScale(cap.transform.localScale * 0.12f, 0.2f, 5, 0.5f).SetLink(cap);
+            }) : null;
         }
-        bead.BumpTo(target, dir, onHit);
+        bead.BumpTo(target, dir, () =>
+        {
+            PipeBlockedFeedbackFX.Play(this);
+            onHit?.Invoke();
+        });
     }
 
     /// <summary>Crossings use the fixed board geometry, independent of intro/fall transforms.</summary>
@@ -800,6 +841,7 @@ public class RodGenerator : MonoBehaviour
         {
             _isHiding = true;
             if (fallWhenEmpty) { StartCoroutine(Fall()); return; }
+            PipeGhostOutlineFX.Play(this);
             Vector3 center = GetVisualCenter();
             Vector3 localCenter = transform.InverseTransformPoint(center);
             Vector3 initialScale = transform.localScale;
@@ -869,6 +911,7 @@ public class RodGenerator : MonoBehaviour
         while (time < fallLifetime)
         {
             yield return new WaitForFixedUpdate();
+            if (time == 0f) PipeGhostOutlineFX.Play(this);
             time += Time.fixedDeltaTime;
             float k = time >= ease ? 1f : Mathf.SmoothStep(0f, 1f, time / ease);
             float dk = k - previousK;

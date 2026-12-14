@@ -136,13 +136,38 @@ public class NutsAwayUI : MonoBehaviour
 
     private IEnumerator ApplyLevelWhenReady()
     {
+        // Wait for the loader's Start even when runtime fields survived Play mode.
+        yield return null;
         float wait = 0f;
-        while ((loader == null || loader.CurrentLevel == null) &&
-               (wait < 1f || (loader != null && loader.IsSyncingLevels)))
+        bool restartEnabled = restartButton != null && restartButton.interactable;
+        bool pauseEnabled = pauseButton != null && pauseButton.interactable;
+        try
         {
-            if (loader == null) loader = NutsAwayLevelLoader.Instance;
-            wait += Time.unscaledDeltaTime;
-            yield return null;
+            while ((loader != null && loader.IsLoading) ||
+                   ((loader == null || loader.CurrentLevel == null) &&
+                    (wait < 1f || (loader != null && loader.IsSyncingLevels))))
+            {
+                if (loader == null) loader = NutsAwayLevelLoader.Instance;
+                if (loader != null && loader.IsLoading)
+                {
+                    if (restartButton != null) restartButton.interactable = false;
+                    if (pauseButton != null) pauseButton.interactable = false;
+                    if (levelText != null)
+                    {
+                        // Animate only when the visible dots change; avoid a text allocation every frame.
+                        int dots = Mathf.FloorToInt(wait * 3f) % 4;
+                        string label = dots == 0 ? "Loading" : dots == 1 ? "Loading." : dots == 2 ? "Loading.." : "Loading...";
+                        if (levelText.text != label) levelText.text = label;
+                    }
+                }
+                wait += Time.unscaledDeltaTime;
+                yield return null;
+            }
+        }
+        finally
+        {
+            if (restartButton != null) restartButton.interactable = restartEnabled;
+            if (pauseButton != null) pauseButton.interactable = pauseEnabled;
         }
         ApplyLevel();
     }

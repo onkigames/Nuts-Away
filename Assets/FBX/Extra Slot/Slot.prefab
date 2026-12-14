@@ -25,7 +25,7 @@ Transform:
   m_GameObject: {fileID: 3550954217850356040}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.062, z: 0.436}
+  m_LocalPosition: {x: 0, y: 0.062, z: 0.184}
   m_LocalScale: {x: 0.90909094, y: 0.90909094, z: 0.90909094}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -59,9 +59,9 @@ Transform:
   m_GameObject: {fileID: 3858122313136789374}
   serializedVersion: 2
   m_LocalRotation: {x: -0.9405872, y: -0, z: -0, w: 0.33955213}
-  m_LocalPosition: {x: 0, y: -0.15090628, z: 0.63777274}
+  m_LocalPosition: {x: 0, y: -0.015, z: 0.475}
   m_LocalScale: {x: 0.91124994, y: 0.91124994, z: 0.91124994}
-  m_ConstrainProportionsScale: 1
+  m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 7951541611390078982}
   - {fileID: 890938988175883885}
@@ -83,7 +83,7 @@ MeshRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3858122313136789374}
   m_Enabled: 1
-  m_CastShadows: 1
+  m_CastShadows: 0
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
@@ -173,7 +173,7 @@ MeshRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6561270034427898877}
   m_Enabled: 1
-  m_CastShadows: 1
+  m_CastShadows: 0
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
@@ -241,7 +241,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.85, y: 0.85, z: 0.85}
+  m_LocalScale: {x: 0.75, y: 0.75, z: 0.75}
   m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 6015461888638617114}
@@ -367,15 +367,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.1
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.1
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.1
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
       propertyPath: m_LocalPosition.x
@@ -383,11 +383,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: -0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.268
+      value: 0.054
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
       propertyPath: m_LocalRotation.w
@@ -421,9 +421,17 @@ PrefabInstance:
       propertyPath: m_ConstrainProportionsScale
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
       propertyPath: m_Name
       value: ExtraSlot_Shadow
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 4d1dd60e8fc729c439a3bb228629c34d, type: 3}
+      propertyPath: m_Layer
+      value: 8
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -20,7 +20,7 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 4294967295
+        m_Bits: 23
       PassNames:
       - CircleLight
     overrideMaterial: {fileID: 0}
@@ -64,7 +64,7 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 4294967295
+        m_Bits: 23
       PassNames:
       - Outline
     overrideMaterial: {fileID: 0}

@@ -67,6 +67,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     private Vector3 _departureDirection;
     private float _departureSpeed;
     private float _departureSpinSpeed;
+    private bool _pipeOutlineRemoved;
 
     public void SetParentRod(RodGenerator _parentRod)
     {
@@ -180,7 +181,14 @@ public class Bead : MonoBehaviour, IPointerClickHandler
 
     public void OnPointerClick(PointerEventData pointerEventData)
     {
-        if (parentRod != null && !IsExiting) parentRod.Tap(this);
+        if (NutsAwayBoardZoom.HandlesTouchInput) return;
+        if (NutsAwayBoardZoom.BlocksNutInput) return;
+        if (!NutsAwayBoardMask.ContainsScreenPoint(pointerEventData.position)) return;
+        if (parentRod != null && !IsExiting)
+        {
+            NutsAwayBoardZoom.NotifyNutTap();
+            parentRod.Tap(this);
+        }
     }
 
     
@@ -274,6 +282,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         _tween?.Kill();
         transform.DOKill();
         IsExiting = true;
+        DisablePipeOutline();
         if (target == null)
         {
             _tween = transform.DOScale(0f, 0.25f).SetEase(Ease.InBack).OnComplete(() => Destroy(gameObject)).SetLink(gameObject);
@@ -286,7 +295,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
             _pipeWorldScale = transform.parent != null ? Vector3.Scale(_baseScale, transform.parent.lossyScale) : _baseScale;
             // big levels shrink the board to fit; boxes and slots keep their size, so take the size at board scale 1
             var loader = NutsAwayLevelLoader.Instance;
-            float fit = loader != null ? loader.BoardFit : 1f;
+            float fit = loader != null ? loader.BoardFit * loader.BoardZoom : 1f;
             if (fit > 1e-4f) _pipeWorldScale /= fit;
             var deformer = parentRod != null ? parentRod.GetComponentInChildren<SplineMeshDeformer>() : null;
             if (deformer != null)
@@ -402,6 +411,18 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         });
         seq.SetLink(gameObject);
         _tween = seq;
+    }
+
+    private void DisablePipeOutline()
+    {
+        if (_pipeOutlineRemoved) return;
+        int collectedLayer = LayerMask.NameToLayer("CollectedNut");
+        if (collectedLayer < 0) return;
+        // Free Outline selects the pipe nuts on layer 9 (Col). Keep their
+        // materials and lighting intact, and exclude all model/hidden variants.
+        foreach (var child in GetComponentsInChildren<Transform>(true))
+            if (child.gameObject.layer == 9) child.gameObject.layer = collectedLayer;
+        _pipeOutlineRemoved = true;
     }
 
     private static float SafeReleaseSpeed(Vector3 position, Vector3 direction)
@@ -540,5 +561,13 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         if (parentRod == null) return;
         parentRod.Evaluate(Distance, out var pos, out var rot);
         transform.SetPositionAndRotation(pos, rot * Quaternion.AngleAxis(_spin, Vector3.forward));
+    }
+
+    public void RefreshBoardZoom(float ratio)
+    {
+        if (parentRod == null || IsExiting) return;
+        _baseScale *= ratio;
+        transform.localScale *= ratio;
+        Apply();
     }
 }

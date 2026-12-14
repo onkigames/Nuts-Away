@@ -48,7 +48,7 @@ MonoBehaviour:
     m_Value: 1
   ignoreDepthTexture:
     m_OverrideState: 1
-    m_Value: 1
+    m_Value: 0
   downsampling:
     m_OverrideState: 1
     m_Value: 1
@@ -88,10 +88,10 @@ MonoBehaviour:
     m_OverrideState: 0
     m_Value: 0.5
   sharpenExclusionLayerMask:
-    m_OverrideState: 0
+    m_OverrideState: 1
     m_Value:
       serializedVersion: 2
-      m_Bits: 0
+      m_Bits: 32
   antialiasStrength:
     m_OverrideState: 0
     m_Value: 0
@@ -178,16 +178,16 @@ MonoBehaviour:
     m_OverrideState: 0
     m_Value: 0
   bloomExcludeLayers:
-    m_OverrideState: 0
-    m_Value: 0
+    m_OverrideState: 1
+    m_Value: 1
   bloomLayersFilterMethod:
-    m_OverrideState: 0
+    m_OverrideState: 1
     m_Value: 1
   bloomExclusionLayerMask:
-    m_OverrideState: 0
+    m_OverrideState: 1
     m_Value:
       serializedVersion: 2
-      m_Bits: 0
+      m_Bits: 32
   bloomAntiflicker:
     m_OverrideState: 0
     m_Value: 0

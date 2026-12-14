@@ -41,13 +41,15 @@ public class BaseUIPanel : MonoBehaviour
         if(onOpenEvent != null) onOpenEvent.RemoveListener(Open);
         if(onCloseEvent != null) onCloseEvent.RemoveListener(Close);
     }
-    
+    [NaughtyAttributes.Button]
     public virtual  void Open()
     {
         mainCanvasGroup.alpha = 1;
         mainCanvasGroup.blocksRaycasts = true;
         mainCanvasGroup.interactable = true;
-    }public virtual void Close()
+    }
+    [NaughtyAttributes.Button]
+    public virtual void Close()
     {
         mainCanvasGroup.alpha = 0;
         mainCanvasGroup.blocksRaycasts = false;

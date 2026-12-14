@@ -14,7 +14,9 @@ GameObject:
   - component: {fileID: 8572596755994925010}
   - component: {fileID: 8671291213051020661}
   - component: {fileID: 1488438297878564129}
-  m_Layer: 0
+  - component: {fileID: 7463165874872440271}
+  - component: {fileID: 3776294556526361113}
+  m_Layer: 9
   m_Name: Pipe
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -180,6 +182,7 @@ MonoBehaviour:
   blockAtCrossings: 1
   nutContact: 0.8
   lockContact: 0.6
+  capContact: 0.6
 --- !u!114 &1488438297878564129
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -212,3 +215,43 @@ MonoBehaviour:
   capSubmesh: 0
   capSides: 24
   capRings: 6
+--- !u!114 &7463165874872440271
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1806733476194396570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8e7fffc58a5085148a723a688afeaac7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PipeGhostOutlineFX
+  dashLength: 0.3
+  dashGap: 0.15
+  lineWidth: 0.055
+  radiusMultiplier: 1.15
+  duration: 1.5
+  depthBehind: 0.04
+  ghostColor: {r: 0.863, g: 0.906, b: 1, a: 1}
+--- !u!114 &3776294556526361113
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1806733476194396570}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 163274d643911884eb649c0d554192e5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PipeBlockedFeedbackFX
+  flashColor: {r: 1, g: 0.25, b: 0.25, a: 1}
+  rimColor: {r: 1, g: 0.5, b: 0.4, a: 1}
+  baseBlend: 0.25
+  rimIntensity: 0.2
+  attack: 0.055
+  hold: 0.095
+  recovery: 0.28
+  affectCaps: 1
+  additionalRenderers: []

@@ -3,17 +3,17 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Game sounds (Assets/Resources/Sfx): nut out of a pipe, nut in (slot / box), box complete, win, UI click.
+/// Game sounds (Assets/Resources/Sfx): nut out of a pipe, nut in (slot / box), box complete, win, lose, UI click.
 /// Creates itself; every Button in a loaded scene gets the click sound. Volume follows the Sound setting
 /// (AudioListener.volume).
 /// </summary>
 public class NutsAwaySfx : MonoBehaviour
 {
-    public enum Sfx { NutOut, NutIn, BoxComplete, Win, Click }
+    public enum Sfx { NutOut, NutIn, BoxComplete, Win, Click, Lose }
 
     private static NutsAwaySfx _instance;
     private AudioSource _source;
-    private AudioClip _out, _in, _complete, _win, _click;
+    private AudioClip _out, _in, _complete, _win, _click, _lose;
     private float _lastIn;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -50,7 +50,8 @@ public class NutsAwaySfx : MonoBehaviour
         _complete = Load("NutsComplete");
         _win = Load("Win");
         _click = Load("UIClick");
-        foreach (var clip in new[] { _out, _in, _complete, _win, _click })
+        _lose = Load("Lose");
+        foreach (var clip in new[] { _out, _in, _complete, _win, _click, _lose })
             if (clip != null && clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();   // decoded before the first play
         SceneManager.sceneLoaded += (s, m) => HookButtons();
         HookButtons();
@@ -82,6 +83,7 @@ public class NutsAwaySfx : MonoBehaviour
                 clip = _in; pitch = Random.Range(0.95f, 1.05f); break;
             case Sfx.BoxComplete: clip = _complete; break;
             case Sfx.Win: clip = _win; break;
+            case Sfx.Lose: clip = _lose; break;
             case Sfx.Click: clip = _click; volume = 0.8f; break;
         }
         if (clip == null) return;

@@ -44,6 +44,47 @@ public partial class NutsAwayLevelLoader
             StartCoroutine(SyncOnlineLevels());
     }
 
+#if UNITY_EDITOR
+    public void CancelEditorLevelSync() { IsSyncingLevels = false; }
+
+    public IEnumerator SyncBundledLevelsInEditor(Action<bool, string> completed)
+    {
+        if (Application.isPlaying || IsSyncingLevels)
+        {
+            completed(false, "Stop Play Mode before syncing project levels.");
+            yield break;
+        }
+        string path = UnityEditor.AssetDatabase.GetAssetPath(levelsJson);
+        if (string.IsNullOrEmpty(path) || !path.StartsWith("Assets/", StringComparison.Ordinal))
+        {
+            completed(false, "Assign a level JSON file under Assets first.");
+            yield break;
+        }
+        yield return SyncOnlineLevels(true);
+        if (!_lastSyncSucceeded || !TryValidateOnlinePack(_downloadedJson, out var fresh, out _))
+        {
+            completed(false, LevelSyncStatus);
+            yield break;
+        }
+        string temporary = path + ".download";
+        try
+        {
+            File.WriteAllText(temporary, _downloadedJson, new UTF8Encoding(false));
+            File.Replace(temporary, path, null);
+            UnityEditor.AssetDatabase.ImportAsset(path, UnityEditor.ImportAssetOptions.ForceUpdate);
+            levelsJson = UnityEditor.AssetDatabase.LoadAssetAtPath<TextAsset>(path);
+            _pack = fresh;
+            AppliedLevelRevision = DownloadedLevelRevision;
+            string message = "Project levels synced #" + ShortRevision(AppliedLevelRevision) +
+                " — " + fresh.levels.Length + " levels";
+            SetSyncStatus(message);
+            completed(true, message);
+        }
+        catch (Exception e) { completed(false, "Could not save project levels: " + e.Message); }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+#endif
+
     /// <summary>Explicit player action: fetch a fresh pack and rebuild the current board on success.</summary>
     public IEnumerator DownloadAndApplyLevels(Action<bool, string> completed)
     {
@@ -82,7 +123,7 @@ public partial class NutsAwayLevelLoader
         }
         finally { _manualSyncRunning = false; }
     }
-
+    [NaughtyAttributes.Button]
     private IEnumerator SyncOnlineLevels(bool forceLatest = false)
     {
         _lastSyncSucceeded = false;

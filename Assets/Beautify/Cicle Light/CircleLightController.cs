@@ -113,11 +113,36 @@ public class CircleLightController : MonoBehaviour
     int _count;
     float _nextAutoRefresh;
     readonly List<Transform> _validTargets = new List<Transform>();
+    readonly HashSet<Material> _foundMaterials = new HashSet<Material>();
+    readonly List<Material> _materialBuffer = new List<Material>();
+    readonly List<Material> _rendererMaterials = new List<Material>();
+    readonly List<Transform> _targetBuffer = new List<Transform>();
+    readonly List<Material> _appliedMaterials = new List<Material>();
+    readonly Vector4[] _appliedPositions = new Vector4[MaxLights];
+    LightSettings _appliedSettings;
+    Vector3 _appliedPosition, _appliedForward, _appliedAxis;
+    int _appliedCount = -1;
+    bool _forceApply = true;
+
+    // Value snapshots avoid rewriting unchanged shader settings every frame.
+    struct LightSettings
+    {
+        public Vector4 mode, zone, surface, diffuse, specular, rim, pulse;
+        public Color color, specularColor, rimColor;
+        public bool SameAs(LightSettings other)
+        {
+            return mode.Equals(other.mode) && zone.Equals(other.zone) && surface.Equals(other.surface) &&
+                diffuse.Equals(other.diffuse) && specular.Equals(other.specular) && rim.Equals(other.rim) &&
+                pulse.Equals(other.pulse) && color.Equals(other.color) &&
+                specularColor.Equals(other.specularColor) && rimColor.Equals(other.rimColor);
+        }
+    }
 
     // ------------------------------------------------------------------
 
     void OnEnable()
     {
+        _forceApply = true;
         RefreshAutomaticLists();
         Tick();
     }
@@ -152,11 +177,16 @@ public class CircleLightController : MonoBehaviour
     public void RefreshMaterials()
     {
         // Includes loaded color variants before they are assigned to a spawned nut/box.
-        var found = new HashSet<Material>();
+        var found = _foundMaterials;
+        found.Clear();
         foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
             if (IsCircleMaterial(m)) found.Add(m);
-        materials = new List<Material>(found);
-        materials.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        _materialBuffer.Clear();
+        _materialBuffer.AddRange(found);
+        _materialBuffer.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        if (materials == null) materials = new List<Material>();
+        materials.Clear();
+        materials.AddRange(_materialBuffer);
     }
 
     static bool IsCircleMaterial(Material material)
@@ -167,12 +197,15 @@ public class CircleLightController : MonoBehaviour
     [ContextMenu("Refresh Follow Targets")]
     public void RefreshFollowTargets()
     {
-        var found = new List<Transform>();
+        var found = _targetBuffer;
+        found.Clear();
         foreach (var renderer in FindObjectsByType<Renderer>(FindObjectsSortMode.InstanceID))
         {
             if (!renderer.enabled || renderer.transform == transform) continue;
             if (autoFollowRoot != null && !renderer.transform.IsChildOf(autoFollowRoot)) continue;
-            foreach (var material in renderer.sharedMaterials)
+            _rendererMaterials.Clear();
+            renderer.GetSharedMaterials(_rendererMaterials);
+            foreach (var material in _rendererMaterials)
             {
                 if (!IsCircleMaterial(material)) continue;
                 if (!found.Contains(renderer.transform)) found.Add(renderer.transform);
@@ -185,7 +218,9 @@ public class CircleLightController : MonoBehaviour
                 if (followTargets[i] != found[i]) { changed = true; break; }
         if (changed)
         {
-            followTargets = found;
+            if (followTargets == null) followTargets = new List<Transform>();
+            followTargets.Clear();
+            followTargets.AddRange(found);
             _smoothed.Clear();
         }
     }
@@ -205,8 +240,11 @@ public class CircleLightController : MonoBehaviour
         list.Clear();
         if (followTargets == null) return list;
         foreach (var t in followTargets)
+        {
+            if (followMode == FollowMode.EachTargetOwnLight && list.Count >= MaxLights) break;
             if (t != null && t != transform && t.gameObject.activeInHierarchy &&
                 (followMode == FollowMode.CenterOfAllTargets || list.Count < MaxLights)) list.Add(t);
+        }
         return list;
     }
 
@@ -265,11 +303,50 @@ public class CircleLightController : MonoBehaviour
     void ApplyAll()
     {
         if (materials == null) return;
+        var settings = new LightSettings
+        {
+            mode = new Vector4((float)rangeMode, (float)directionMode, (float)shape, enableLight ? 1f : 0f),
+            zone = new Vector4(radius, (float)falloff, softness, bands),
+            surface = new Vector4(invert ? 1f : 0f, isolation, lightHeight, normalInfluence),
+            diffuse = new Vector4(intensity, albedoTint, toonDiffuse ? 1f : 0f, toonThreshold),
+            specular = new Vector4(toonSmoothing, (float)specularType, specularIntensity, glossiness),
+            rim = new Vector4(toonSpecSize, toonSpecSmoothing, rimIntensity, rimMin),
+            pulse = new Vector4(rimMax, pulseSpeed, pulseAmount, pulseAffectsRadius),
+            color = color, specularColor = specularColor, rimColor = rimColor
+        };
+        bool fullApply = _forceApply || !settings.SameAs(_appliedSettings) || materials.Count != _appliedMaterials.Count;
+        if (!fullApply)
+            for (int i = 0; i < materials.Count; i++)
+                if (materials[i] != _appliedMaterials[i]) { fullApply = true; break; }
+        bool poseChanged = _count != _appliedCount || !transform.position.Equals(_appliedPosition) ||
+            !transform.forward.Equals(_appliedForward) || !transform.up.Equals(_appliedAxis);
+        if (!poseChanged)
+            for (int i = 0; i < MaxLights; i++)
+                if (!_positions[i].Equals(_appliedPositions[i])) { poseChanged = true; break; }
+        if (!fullApply && !poseChanged) return;
         foreach (var m in materials)
         {
             if (m == null) continue;
-            Apply(m, enableLight);
+            if (fullApply) Apply(m, enableLight);
+            else ApplyPose(m);
         }
+        _forceApply = false;
+        _appliedSettings = settings;
+        _appliedCount = _count;
+        _appliedPosition = transform.position;
+        _appliedForward = transform.forward;
+        _appliedAxis = transform.up;
+        System.Array.Copy(_positions, _appliedPositions, MaxLights);
+        if (fullApply) { _appliedMaterials.Clear(); _appliedMaterials.AddRange(materials); }
+    }
+
+    void ApplyPose(Material m)
+    {
+        m.SetVector("_CircleLightPosition", transform.position);
+        m.SetVectorArray("_CircleLightPositions", _positions);
+        m.SetFloat("_CircleLightCount", _count);
+        m.SetVector("_CircleLightDirection", transform.forward);
+        m.SetVector("_CircleLightAxis", transform.up);
     }
 
     void Apply(Material m, bool realtimeOn)
@@ -278,14 +355,10 @@ public class CircleLightController : MonoBehaviour
         m.SetFloat("_UseCircleLight", 1f);
         m.SetFloat("_CircleLightRealtimeOn", realtimeOn ? 1f : 0f);
 
-        m.SetVector("_CircleLightPosition", transform.position);
-        m.SetVectorArray("_CircleLightPositions", _positions);
-        m.SetFloat("_CircleLightCount", _count);
+        ApplyPose(m);
 
         m.SetFloat("_CircleLightRangeMode", (float)rangeMode);
         m.SetFloat("_CircleLightDirMode", (float)directionMode);
-        m.SetVector("_CircleLightDirection", transform.forward);
-        m.SetVector("_CircleLightAxis", transform.up);
         m.SetFloat("_CircleLightShape", (float)shape);
         m.SetFloat("_CircleLightRadius", radius);
         m.SetFloat("_CircleLightFalloff", (float)falloff);

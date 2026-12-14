@@ -13,6 +13,16 @@ public class NutsAwayLevelLoaderEditor : Editor
     public override void OnInspectorGUI()
     {
         var loader = (NutsAwayLevelLoader)target;
+        EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+        EditorGUILayout.LabelField("Online Level Sync", EditorStyles.boldLabel);
+        using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode || NutsAwayEditorLevelSync.IsRunning))
+            if (GUILayout.Button("Sync Published Levels (Edit Mode)")) NutsAwayEditorLevelSync.Start(loader);
+        EditorGUILayout.HelpBox("Downloads the latest published levels into the assigned JSON file. Included in your next build; Play Mode is not required.", MessageType.Info);
+        if (!string.IsNullOrEmpty(NutsAwayEditorLevelSync.Status))
+            EditorGUILayout.HelpBox(NutsAwayEditorLevelSync.Status, NutsAwayEditorLevelSync.Failed ? MessageType.Error : MessageType.None);
+        if (NutsAwayEditorLevelSync.IsRunning) Repaint();
+        EditorGUILayout.EndVertical();
+        EditorGUILayout.Space();
         var levels = loader.AuthoredLevels;
         var sizes = AssetDatabase.LoadAssetAtPath<NutsAwayLevelSizes>(SizesPath);
         EditorGUILayout.BeginVertical(EditorStyles.helpBox);

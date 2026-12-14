@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 9132905573649765695}
   - component: {fileID: 5061508612729041319}
   - component: {fileID: 4635100371239657301}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Bead
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -177,6 +177,10 @@ PrefabInstance:
       propertyPath: m_ConstrainProportionsScale
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 3335325712237034984, guid: 7a6c5ec7d362c0b4380aba7ed56c4bfd, type: 3}
+      propertyPath: m_Layer
+      value: 9
+      objectReference: {fileID: 0}
     - target: {fileID: 6708396603015116726, guid: 7a6c5ec7d362c0b4380aba7ed56c4bfd, type: 3}
       propertyPath: playOnAwake
       value: 0
@@ -200,6 +204,10 @@ PrefabInstance:
     - target: {fileID: 8144458852831071124, guid: 7a6c5ec7d362c0b4380aba7ed56c4bfd, type: 3}
       propertyPath: m_Name
       value: Hidden_Open
+      objectReference: {fileID: 0}
+    - target: {fileID: 8144458852831071124, guid: 7a6c5ec7d362c0b4380aba7ed56c4bfd, type: 3}
+      propertyPath: m_Layer
+      value: 9
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -227,7 +235,7 @@ PrefabInstance:
     - target: {fileID: 5340038623615472792, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4821261993441034513, guid: 6a10234a7aed0d64f9db695bf1259572, type: 3}
+      objectReference: {fileID: -8531972305598073794, guid: 7c8aae29b18656447a84ba6759bddcf6, type: 3}
     - target: {fileID: 7926150197617860690, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -237,8 +245,12 @@ PrefabInstance:
       value: Hidden
       objectReference: {fileID: 0}
     - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
+      propertyPath: m_Layer
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 9058000267931835197, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_LocalScale.x
@@ -250,7 +262,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9058000267931835197, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.3
+      value: 1.45
       objectReference: {fileID: 0}
     - target: {fileID: 9058000267931835197, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_LocalPosition.x
@@ -318,10 +330,18 @@ PrefabInstance:
     - target: {fileID: 5340038623615472792, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4821261993441034513, guid: 6a10234a7aed0d64f9db695bf1259572, type: 3}
+      objectReference: {fileID: -8531972305598073794, guid: 7c8aae29b18656447a84ba6759bddcf6, type: 3}
     - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_Name
       value: Nut (1)
+      objectReference: {fileID: 0}
+    - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
+      propertyPath: m_Layer
+      value: 9
+      objectReference: {fileID: 0}
+    - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 9058000267931835197, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_LocalScale.x
@@ -333,7 +353,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9058000267931835197, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.3
+      value: 1.6
       objectReference: {fileID: 0}
     - target: {fileID: 9058000267931835197, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_LocalPosition.x

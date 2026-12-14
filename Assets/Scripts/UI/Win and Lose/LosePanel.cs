@@ -114,6 +114,7 @@ public class LosePanel : BaseUIPanel
 
     private void ShowStage(bool failed, bool withDim)
     {
+        NutsAwaySfx.Play(NutsAwaySfx.Sfx.Lose);
         _failed = failed;
         _anim?.Kill();
         if (reviveView != null) reviveView.gameObject.SetActive(!failed);

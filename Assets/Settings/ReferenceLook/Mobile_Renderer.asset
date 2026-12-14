@@ -20,7 +20,7 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 4294967295
+        m_Bits: 23
       PassNames:
       - CircleLight
     overrideMaterial: {fileID: 0}
@@ -44,6 +44,24 @@ MonoBehaviour:
       offset: {x: 0, y: 0, z: 0, w: 0}
       cameraFieldOfView: 60
     depthInputAttachment: 0
+--- !u!114 &-6302137273361587473
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 312420e7960934bbaa47d364e225cd0c, type: 3}
+  m_Name: FreeOutline
+  m_EditorClassIdentifier: LineworkLite::LineworkLite.FreeOutline.FreeOutline
+  m_Active: 1
+  settings: {fileID: 11400000, guid: 6f1af6cdc75696e46a3d6b5d8f53a015, type: 2}
+  shaders:
+    mask: {fileID: 4800000, guid: 19ae7b440d27f4f9990007afdc74ddaf, type: 3}
+    outline: {fileID: 4800000, guid: fb375234a1509436fa2a7d37f08912f8, type: 3}
+    clear: {fileID: 4800000, guid: b854aa374420b4b47992044f7c9a0719, type: 3}
 --- !u!114 &-4483688835112941266
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -64,7 +82,7 @@ MonoBehaviour:
       RenderQueueType: 0
       LayerMask:
         serializedVersion: 2
-        m_Bits: 4294967295
+        m_Bits: 23
       PassNames:
       - Outline
     overrideMaterial: {fileID: 0}
@@ -116,7 +134,8 @@ MonoBehaviour:
   - {fileID: 1904419036944747167}
   - {fileID: -8971987614934499094}
   - {fileID: -4483688835112941266}
-  m_RendererFeatureMap: 9f4a952806db6d1aea00a0c2cc187d832e49b593c2bcc6c1l
+  - {fileID: -6302137273361587473}
+  m_RendererFeatureMap: 9f4a952806db6d1aea00a0c2cc187d832e49b593c2bcc6c1efa2883f8a4f8aa8l
   xrSystemData: {fileID: 0}
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
@@ -164,7 +183,7 @@ MonoBehaviour:
   clearXRColorBuffer: 0
   cameraLayerMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 23
   stripSettings: {fileID: 0}
   stripBeautifyTonemappingACES: 0
   stripBeautifyTonemappingACESFitted: 0

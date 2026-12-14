@@ -111,7 +111,7 @@ public class WinPanel : BaseUIPanel
         if (group != null) { group.alpha = 0f; group.blocksRaycasts = false; group.interactable = false; }
     }
 
-    // ------------------------------------------------------------------ open
+   
 
     public override void Open()
     {
