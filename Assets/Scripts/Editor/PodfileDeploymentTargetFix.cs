@@ -55,8 +55,49 @@ public static class PodfileDeploymentTargetFix
             text += hook;
         }
 
+        text = AddPodsToMainTarget(text);
+
         File.WriteAllText(podfile, text);
         Debug.Log("[PodfileFix] Pod targets raised to iOS " + MinIOS);
+    }
+
+    // Facebook SDK pods are prebuilt dynamic frameworks. CocoaPods only copies them into the .app
+    // ("[CP] Embed Pods Frameworks") for the app target, but EDM puts the pods on UnityFramework only,
+    // so the app crashes at launch with "Library not loaded: @rpath/FBAEMKit.framework".
+    // Fix: give Unity-iPhone the same pods so the embed phase runs there.
+    static string AddPodsToMainTarget(string text)
+    {
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        var pods = new System.Collections.Generic.List<string>();
+        bool inFramework = false, hasMain = false;
+        foreach (var raw in lines)
+        {
+            string l = raw.Trim();
+            if (l.StartsWith("target 'Unity-iPhone'")) hasMain = true;
+            if (l.StartsWith("target 'UnityFramework'")) { inFramework = true; continue; }
+            if (inFramework && l == "end") inFramework = false;
+            if (inFramework && l.StartsWith("pod ")) pods.Add("  " + l);
+        }
+        if (pods.Count == 0)
+        {
+            Debug.LogWarning("[PodfileFix] No pods found in UnityFramework target");
+            return text;
+        }
+
+        string block = "target 'Unity-iPhone' do\n" + string.Join("\n", pods) + "\nend\n";
+        if (hasMain)
+        {
+            // Replace an existing (usually empty) main target block.
+            text = System.Text.RegularExpressions.Regex.Replace(
+                text, @"target 'Unity-iPhone' do[\s\S]*?\nend\n?", block);
+        }
+        else
+        {
+            int at = text.IndexOf("post_install do");
+            text = at >= 0 ? text.Insert(at, block + "\n") : text + "\n" + block;
+        }
+        Debug.Log("[PodfileFix] Added " + pods.Count + " pods to Unity-iPhone target");
+        return text;
     }
 }
 #endif
