@@ -57,6 +57,23 @@ namespace SDK.Firebase
 			
 			Debug.Log($"Checking");
 #if ONKI_SDK
+			try
+			{
+				CheckDependencies();
+			}
+			catch (Exception e) when (e is TypeInitializationException || e is DllNotFoundException)
+			{
+				// Editor on a machine without the Firebase native library for its OS
+				// (e.g. the 111 MB macOS .bundle is not in git): run the game without Firebase.
+				Debug.LogWarning($"[Firebase] Native library missing on this platform, Firebase disabled: {e.GetBaseException().Message}");
+				OnError?.Invoke();
+			}
+#endif
+		}
+#if ONKI_SDK
+
+		private void CheckDependencies()
+		{
 			FirebaseApp.CheckAndFixDependenciesAsync().ContinueWithOnMainThread(task =>
 			{
 				if (task.IsCanceled || task.IsFaulted)
@@ -78,9 +95,7 @@ namespace SDK.Firebase
 					OnError?.Invoke();
 				}
 			});
-#endif
 		}
-#if ONKI_SDK
 
 		private void InitializeFirebase()
 		{
