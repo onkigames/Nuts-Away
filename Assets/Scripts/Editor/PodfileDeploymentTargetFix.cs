@@ -76,11 +76,13 @@ public static class PodfileDeploymentTargetFix
             if (l.StartsWith("target 'Unity-iPhone'")) hasMain = true;
             if (l.StartsWith("target 'UnityFramework'")) { inFramework = true; continue; }
             if (inFramework && l == "end") inFramework = false;
-            if (inFramework && l.StartsWith("pod ")) pods.Add("  " + l);
+            // Only Facebook pods: Adjust's own post-process already embeds AdjustSigSdk.framework
+            // into Unity-iPhone, adding Adjust here too gives "Multiple commands produce".
+            if (inFramework && l.StartsWith("pod 'FBSDK")) pods.Add("  " + l);
         }
         if (pods.Count == 0)
         {
-            Debug.LogWarning("[PodfileFix] No pods found in UnityFramework target");
+            Debug.LogWarning("[PodfileFix] No Facebook pods found in UnityFramework target");
             return text;
         }
 
@@ -96,7 +98,7 @@ public static class PodfileDeploymentTargetFix
             int at = text.IndexOf("post_install do");
             text = at >= 0 ? text.Insert(at, block + "\n") : text + "\n" + block;
         }
-        Debug.Log("[PodfileFix] Added " + pods.Count + " pods to Unity-iPhone target");
+        Debug.Log("[PodfileFix] Added " + pods.Count + " Facebook pods to Unity-iPhone target");
         return text;
     }
 }
