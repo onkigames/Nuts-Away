@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 9132905573649765695}
   - component: {fileID: 5061508612729041319}
   - component: {fileID: 4635100371239657301}
-  m_Layer: 9
+  m_Layer: 0
   m_Name: Bead
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -56,6 +56,9 @@ MonoBehaviour:
   colorRenderer: {fileID: 158122050452761542}
   _colorSO: {fileID: 11400000, guid: 7db819176393d744895f7dc32e5c7805, type: 2}
   exitOvershoot: 0.28
+  exitStartTime: 0.07
+  exitSpeedBoost: 1.2
+  exitLaunch: 1.2
   exitHold: 0.0025
   exitHoldDistance: 0.25
   flySpeed: 14
@@ -76,6 +79,8 @@ MonoBehaviour:
   hiddenGameObject: {fileID: 3049886402777848391}
   modelGameObject: {fileID: 1815301784861346323}
   hiddenParticle: {fileID: 6995878226242921967}
+  rescueTrailPrefab: {fileID: 4472986254917586498, guid: 82f629c2356fe574ebdd3e5fcf00e6ab, type: 3}
+  trailAbovePipe: 2
   postScrewTime: 0.28
   postScrewTurns: 1.5
   slotNutRollZ: 30
@@ -179,7 +184,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3335325712237034984, guid: 7a6c5ec7d362c0b4380aba7ed56c4bfd, type: 3}
       propertyPath: m_Layer
-      value: 9
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6708396603015116726, guid: 7a6c5ec7d362c0b4380aba7ed56c4bfd, type: 3}
       propertyPath: playOnAwake
@@ -207,7 +212,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8144458852831071124, guid: 7a6c5ec7d362c0b4380aba7ed56c4bfd, type: 3}
       propertyPath: m_Layer
-      value: 9
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -246,7 +251,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_Layer
-      value: 9
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_IsActive
@@ -262,7 +267,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 9058000267931835197, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.45
+      value: 1.5
       objectReference: {fileID: 0}
     - target: {fileID: 9058000267931835197, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_LocalPosition.x
@@ -337,7 +342,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_Layer
-      value: 9
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8574761245700784519, guid: fb7b1df64bc3e024e8387f6d8649756c, type: 3}
       propertyPath: m_IsActive

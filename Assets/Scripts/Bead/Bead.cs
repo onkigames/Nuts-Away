@@ -16,6 +16,12 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     [SerializeField] private ColorSO _colorSO;
     [Header("Feel")]
     [SerializeField] private float exitOvershoot = 0.28f;
+    [Tooltip("Fixed start-up time of the slide out (s); the rest scales with the distance")]
+    [SerializeField] private float exitStartTime = 0.07f;
+    [Tooltip("Multiplies Speed for the slide out of the pipe")]
+    [SerializeField] private float exitSpeedBoost = 1.2f;
+    [Tooltip("How fast the nut leaves its spot (start tangent, x travel): 0 = from rest, 1.2 = punchy")]
+    [SerializeField] private float exitLaunch = 1.2f;
     [Tooltip("Seconds the nut waits after reaching Exit Hold Distance, before it flies (0 = no pause)")]
     [SerializeField] private float exitHold = 0.18f;
     [Tooltip("How much further past the pipe exit (pipe units) the nut moves before the Exit Hold interval starts")]
@@ -69,6 +75,19 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     private float _departureSpinSpeed;
     private bool _pipeOutlineRemoved;
 
+    [Header("Rescue trail")]
+    [SerializeField] private ParticleSystem rescueTrailPrefab;
+    [Tooltip("Trail is drawn this far (world units) towards the camera, so it shows over the pipe instead of inside it")]
+    [SerializeField] private float trailAbovePipe = 0.35f;
+    private ParticleSystem _rescueTrail;
+
+    /// <summary>Nut position lifted towards the camera, in front of the pipe surface.</summary>
+    private Vector3 TrailPosition()
+    {
+        var cam = Camera.main;
+        return cam != null ? transform.position - cam.transform.forward * trailAbovePipe : transform.position;
+    }
+
     public void SetParentRod(RodGenerator _parentRod)
     {
         parentRod = _parentRod;
@@ -121,6 +140,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         RefreshColor();
         if (IsEntering) return;   // revealed while screwing on: no punch, the intro owns the scale
         hiddenParticle.Play();
+        NutsAwaySfx.Play(NutsAwaySfx.Sfx.Hidden);
        
         //NutsAwayFx.Play(NutsAwayFx.Fx.HiddenOpen, transform.position, transform);
         transform.DOKill();
@@ -181,7 +201,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
 
     public void OnPointerClick(PointerEventData pointerEventData)
     {
-        if (NutsAwayBoardZoom.HandlesTouchInput) return;
+        if (NutsAwayBoardZoom.HandlesPointerInput) return;
         if (NutsAwayBoardZoom.BlocksNutInput) return;
         if (!NutsAwayBoardMask.ContainsScreenPoint(pointerEventData.position)) return;
         if (parentRod != null && !IsExiting)
@@ -203,12 +223,15 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         _tween?.Kill();
         transform.DOKill();
         transform.localScale = _baseScale;
+        StartRescueTrail();
 
         float from = Distance;
         float end = dir > 0 ? parentRod.Length + exitOvershoot : -exitOvershoot;
         float back = from - dir * anticipation;
         float travel = Mathf.Abs(end - back);
-        float duration = 0.12f + travel / Mathf.Max(0.1f, speed);
+        // ~30% quicker than before: smaller fixed start-up cost, a little more top speed
+        float duration = exitStartTime + travel / Mathf.Max(0.1f, speed * exitSpeedBoost);
+        NutsAwaySfx.StartSlide(anticipationTime + duration);   // ratchet while it slides, zip at the pipe end
         parentRod.Evaluate(end, out var releasePosition, out var releaseRotation);
         Vector3 releaseDirection = releaseRotation * Vector3.forward * dir;
         float releaseSpeed = Mathf.Min(flySpeed, travel / duration * 1.2f);
@@ -226,12 +249,14 @@ public class Bead : MonoBehaviour, IPointerClickHandler
                 SetDistance(from - dir * anticipation * k);
             })
             .SetEase(Ease.Linear));
-        // Match the terminal velocity to the flight instead of restarting an ease at release.
+        // Snappy launch out of the crouch (starts already moving), then carries the flight's speed out of the pipe.
+        // Cubic Hermite: start tangent m0, end tangent m1 = release speed (no speed jump at release).
+        float m0 = travel * Mathf.Clamp(exitLaunch, 0f, 2.5f);
+        float m1 = Mathf.Clamp(releaseSpeed * duration, travel * 0.3f, travel * 2.5f);
         seq.Append(DOVirtual.Float(0f, 1f, duration, t =>
             {
-                float a = 3f * travel - releaseSpeed * duration;
-                float b = releaseSpeed * duration - 2f * travel;
-                float travelled = a * t * t + b * t * t * t;
+                float t2 = t * t, t3 = t2 * t;
+                float travelled = (t3 - 2f * t2 + t) * m0 + (-2f * t3 + 3f * t2) * travel + (t3 - t2) * m1;
                 float d = back + dir * travelled;
                 _spin = spinFrom - spinSign * 12f + spinSign * spinAngle * travelled / Mathf.Max(0.001f, travel);
                 SetDistance(d);
@@ -283,6 +308,8 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         transform.DOKill();
         IsExiting = true;
         DisablePipeOutline();
+        if (target != null) StartRescueTrail();
+        else StopRescueTrail();
         if (target == null)
         {
             _tween = transform.DOScale(0f, 0.25f).SetEase(Ease.InBack).OnComplete(() => Destroy(gameObject)).SetLink(gameObject);
@@ -371,6 +398,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
             .SetEase(Ease.Linear));
         seq.OnComplete(() =>
         {
+            StopRescueTrail();
             if (target == null) return;
             if (alignToTarget || post != null) landRot = target.rotation;
             transform.SetPositionAndRotation(Destination(), landRot);
@@ -384,7 +412,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
                 return;
             }
            
-            NutsAwaySfx.Play(NutsAwaySfx.Sfx.NutIn);   
+       
             Vector3 from = transform.localPosition;
             bool onStand = target.GetComponentInParent<NutBox>() == null;  
             if (onStand)
@@ -401,6 +429,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
                 .SetEase(Ease.OutQuad)
                 .OnComplete(() =>
                 {
+                    NutsAwaySfx.Play(NutsAwaySfx.Sfx.NutIn);   
                     transform.localPosition = Vector3.zero;
                     transform.localRotation = Quaternion.Euler(0f, 0f, roll);
                    
@@ -411,6 +440,45 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         });
         seq.SetLink(gameObject);
         _tween = seq;
+    }
+
+    private void StartRescueTrail()
+    {
+        if (_rescueTrail != null || rescueTrailPrefab == null) return;
+        _rescueTrail = Instantiate(rescueTrailPrefab, TrailPosition(), rescueTrailPrefab.transform.rotation);
+        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(_rescueTrail.gameObject, gameObject.scene);
+        _rescueTrail.transform.localScale = Vector3.Scale(rescueTrailPrefab.transform.localScale, transform.lossyScale);
+        _rescueTrail.Play(true);
+    }
+
+    private void LateUpdate()
+    {
+        // The emitter follows position only, so the nut's screw spin and landing
+        // scale cannot rotate or drag the particles already left along its path.
+        if (_rescueTrail != null) _rescueTrail.transform.position = TrailPosition();
+    }
+
+    private void StopRescueTrail()
+    {
+        if (_rescueTrail == null) return;
+        var trail = _rescueTrail;
+        _rescueTrail = null;
+        trail.transform.position = TrailPosition();
+        trail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        float fade = 0f;
+        foreach (var system in trail.GetComponentsInChildren<ParticleSystem>())
+        {
+            var main = system.main;
+            fade = Mathf.Max(fade, main.startLifetime.constantMax / Mathf.Max(.01f, main.simulationSpeed));
+        }
+        Destroy(trail.gameObject, fade + .1f);
+    }
+
+    private void OnDisable()
+    {
+        // A level reset removes active emitters immediately.
+        if (_rescueTrail != null) Destroy(_rescueTrail.gameObject);
+        _rescueTrail = null;
     }
 
     private void DisablePipeOutline()
@@ -472,12 +540,12 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     /// Wrong tap: the nut unscrews towards what is in its way, hits it and screws back to its place.
     /// target = where it touches the obstacle (pipe distance). onHit runs at the moment of impact.
     /// </summary>
-    public void BumpTo(float target, int dir, Action onHit = null)
+    public void BumpTo(float target, int dir, Action onHit = null, Func<Vector3> hitPosition = null, bool playHitParticles = true)
     {
         if (IsMoving || IsExiting || parentRod == null) return;
         float from = Distance;
         float travel = (target - from) * dir;
-        if (travel < 0.06f) { Bump(dir); WrongTapFx(dir); onHit?.Invoke(); return; }
+        if (travel < 0.06f) { Bump(dir); if (playHitParticles) WrongTapFx(dir, hitPosition?.Invoke()); onHit?.Invoke(); return; }
 
         float spinFrom = _spin, spinSign = dir > 0 ? 1f : -1f;
         float spinTotal = screwSpinPerUnit * travel;
@@ -491,7 +559,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
                 SetDistance(Mathf.LerpUnclamped(from, target, k));
             })
             .SetEase(Ease.InQuad));                       // speeds up into the obstacle
-        seq.AppendCallback(() => { WrongTapFx(dir); onHit?.Invoke(); });
+        seq.AppendCallback(() => { if (playHitParticles) WrongTapFx(dir, hitPosition?.Invoke()); onHit?.Invoke(); });
         seq.Append(DOVirtual.Float(1f, 0f, backTime, k =>
             {
                 _spin = spinFrom + spinSign * spinTotal * k;
@@ -504,14 +572,16 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     }
 
     /// <summary>Particles where the nut touches what blocks it (front face of the nut).</summary>
-    private void WrongTapFx(int dir)
+    private void WrongTapFx(int dir, Vector3? hitPosition = null)
     {
-        float half = transform.lossyScale.z * 0.25f;
+        NutsAwaySfx.Play(NutsAwaySfx.Sfx.Wrong);
         // Follow the pipe tangent without inheriting the nut's screw spin.
         parentRod.Evaluate(Distance, out var position, out var pipeRotation);
         Vector3 direction = pipeRotation * Vector3.forward * dir;
+        Vector3 extent = colorRenderer != null ? colorRenderer.bounds.extents : Vector3.one * (transform.lossyScale.z * .25f);
+        float half = Vector3.Dot(extent, new Vector3(Mathf.Abs(direction.x), Mathf.Abs(direction.y), Mathf.Abs(direction.z))) + .02f;
         Quaternion rotation = Quaternion.LookRotation(direction, pipeRotation * Vector3.up);
-        NutsAwayFx.Play(NutsAwayFx.Fx.WrongTapHit, position + direction * half, transform, rotation);
+        NutsAwayFx.Play(NutsAwayFx.Fx.WrongTapHit, hitPosition ?? position + direction * half, transform, rotation);
     }
 
     public void Bump(int dir)
@@ -561,6 +631,17 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         if (parentRod == null) return;
         parentRod.Evaluate(Distance, out var pos, out var rot);
         transform.SetPositionAndRotation(pos, rot * Quaternion.AngleAxis(_spin, Vector3.forward));
+        if (hiddenGameObject != null)
+        {
+            // The texture reads along the pipe axis. Reverse only the hidden visual
+            // when the spline points down, so its question marks stay upright.
+            var camera = Camera.main;
+            Vector3 screenUp = camera != null ? camera.transform.up : Vector3.up;
+            bool pointsDown = Vector3.Dot(rot * Vector3.forward, screenUp) < -0.001f;
+            hiddenGameObject.transform.localRotation = pointsDown
+                ? Quaternion.Euler(0f, 180f, 0f)
+                : Quaternion.identity;
+        }
     }
 
     public void RefreshBoardZoom(float ratio)

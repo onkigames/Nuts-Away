@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 7159545916409343604}
   - component: {fileID: 8253123029908194453}
   - component: {fileID: 587887320047393240}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: GlowBack
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2737,7 +2737,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3b13d9b1539bbb843bc5e858e748fdd7, type: 2}
+  - {fileID: 2100000, guid: a8986921bea1d4b42bd3b6abb9908639, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2758,7 +2758,7 @@ ParticleSystemRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 10
   m_MaskInteraction: 0
   m_RenderMode: 4
   m_MeshDistribution: 0
@@ -2802,7 +2802,7 @@ GameObject:
   - component: {fileID: 8150126788077759199}
   - component: {fileID: 249008284391283250}
   - component: {fileID: 611949836419810592}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Stand_Hit
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5538,7 +5538,7 @@ GameObject:
   - component: {fileID: 2301435761170710842}
   - component: {fileID: 4844314621331708800}
   - component: {fileID: 5036434405798913087}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Sparks
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8264,7 +8264,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: edd34a8e286a6a34c96a6e1e7f068d69, type: 2}
+  - {fileID: 2100000, guid: be514929ee8f026438560cd976cd9740, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8285,7 +8285,7 @@ ParticleSystemRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 10
   m_MaskInteraction: 0
   m_RenderMode: 1
   m_MeshDistribution: 0
@@ -8329,7 +8329,7 @@ GameObject:
   - component: {fileID: 7001081803495642120}
   - component: {fileID: 4051605325139504405}
   - component: {fileID: 629449092660947670}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Glow
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11055,7 +11055,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: a7839133762489a4280cf3f0430d417d, type: 2}
+  - {fileID: 2100000, guid: 2a7e24cb615325643b9984bbc1c26fb7, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -11076,7 +11076,7 @@ ParticleSystemRenderer:
   m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
-  m_SortingOrder: 2
+  m_SortingOrder: 10
   m_MaskInteraction: 0
   m_RenderMode: 4
   m_MeshDistribution: 0

@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 5128604571118668764}
   - component: {fileID: 7677947513548063031}
   - component: {fileID: 2386281298833739302}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Tinysparkles
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -2865,7 +2865,7 @@ GameObject:
   - component: {fileID: 4265272627278886814}
   - component: {fileID: 8556697016247711036}
   - component: {fileID: 7620120769561741974}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Confetti_Trail
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -5666,7 +5666,7 @@ GameObject:
   - component: {fileID: 3264704280680022332}
   - component: {fileID: 2392224616985755848}
   - component: {fileID: 1085308463114863152}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Complete
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -8007,7 +8007,7 @@ GameObject:
   - component: {fileID: 1884401279852172236}
   - component: {fileID: 7917958836519053283}
   - component: {fileID: 8902632301924111207}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Stretched
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -10771,7 +10771,7 @@ GameObject:
   - component: {fileID: 5370695790444512748}
   - component: {fileID: 425974228745881019}
   - component: {fileID: 6161540010769305159}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: GlowOut_Box-un_Ashagynda_durmaly
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -13535,7 +13535,7 @@ GameObject:
   - component: {fileID: 1486126062809202932}
   - component: {fileID: 2560040063187980730}
   - component: {fileID: 6583657511774061791}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: CenterGlow
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -16299,7 +16299,7 @@ GameObject:
   - component: {fileID: 3775330592844007211}
   - component: {fileID: 6806074147198944535}
   - component: {fileID: 7201121215409884766}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: MagicDust
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -19045,7 +19045,7 @@ GameObject:
   - component: {fileID: 8406293435784448558}
   - component: {fileID: 5639412123575015646}
   - component: {fileID: 3609148987770771895}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Confetti
   m_TagString: Untagged
   m_Icon: {fileID: 0}

@@ -68,18 +68,16 @@ public class RodGenerator : MonoBehaviour
     [Tooltip("Gravity multiplier. Small objects fall 'fast' on screen; ~3 reads as a real metal part.")]
     [SerializeField] private float fallGravity = 3f;
     [Tooltip("The pipe tips off the board towards the camera (degrees/s around its horizontal axis)")]
-    [SerializeField] private float fallTipOver = 25f;
+    [SerializeField] private float fallTipOver = 22f;
     [Tooltip("Speed towards the camera as it comes off the board (units/s)")]
-    [SerializeField] private float fallOffBoard = 0.6f;
-    [Tooltip("Random slow turn in the board plane (degrees/s, +-)")]
-    [SerializeField] private float fallTurn = 10f;
-    [Tooltip("Random sideways drift (units/s, +-)")]
-    [SerializeField] private float fallDrift = 0.25f;
-    [Tooltip("Random 3D spin in any direction (degrees/s). Each pipe gets its own axis and speed.")]
-    [SerializeField] private float fallRandomSpin = 35f;
-    [Tooltip("Seconds over which gravity, tipping and spin build up (soft release instead of a snap)")]
-    [SerializeField] private float fallEaseIn = 0.35f;
-    [SerializeField] private float fallLifetime = 3f;
+    [SerializeField] private float fallOffBoard = 0.7f;
+    [Tooltip("Turn in the board plane, directed by the last nut exit (degrees/s)")]
+    [SerializeField] private float fallTurn = 75f;
+    [Tooltip("Sideways release towards the last nut exit (units/s)")]
+    [SerializeField] private float fallDrift = 0.3f;
+    [Tooltip("Seconds over which the release spin builds up")]
+    [SerializeField] private float fallEaseIn = 0.18f;
+    [SerializeField] private float fallLifetime = 2f;
     [Tooltip("While falling, no part of the pipe may go deeper than where it started (+ this margin, world units towards the camera). Stops it sinking into the background.")]
     [SerializeField] private float fallKeepInFront = 0f;
     [SerializeField] private float spawnStagger = 0.05f;
@@ -593,21 +591,25 @@ public class RodGenerator : MonoBehaviour
         }
 
         // a crossing pipe nearer than the nut / lock in front: the nut stops there, it never slides through
-        float crossAhead = CrossingAhead(bead, dir);
+        float crossAhead = CrossingAhead(bead, dir, out var blockingPipe);
         if (crossAhead >= 0f && (crossAhead - bead.Distance) * dir < best) { hitBead = null; hitLock = null; }
 
         float target;
         System.Action onHit;
+        Func<Vector3> hitPosition;
         if (hitBead != null)
         {
             target = bead.Distance + dir * Mathf.Max(0f, best - nutContact);
             var other = hitBead;
+            hitPosition = () => (bead.transform.position + other.transform.position) * .5f;
             onHit = () => { if (other != null) other.Bump(dir); };
         }
         else if (hitLock != null)
         {
             target = bead.Distance + dir * Mathf.Max(0f, best - lockContact);
             var view = hitLock.view;
+            float obstacleDistance = hitLock.distance;
+            hitPosition = () => ContactMidpoint(bead, obstacleDistance);
             onHit = () =>
             {
                 if (view == null) return;
@@ -621,21 +623,28 @@ public class RodGenerator : MonoBehaviour
             float cross = crossAhead;
             float end = dir > 0 ? _splineLength : 0f;
             var cap = dir > 0 ? _endCap : _startCap;
+            float obstacleDistance = cross >= 0f ? cross : end;
+            hitPosition = () => ContactMidpoint(bead, obstacleDistance);
             float contact = cap != null ? Mathf.Max(0f, capContact - capOffset) : nutContact * 0.5f;
             target = cross >= 0f ? cross - dir * nutContact * 0.5f : end - dir * contact;
             if ((target - bead.Distance) * dir < 0f) target = bead.Distance;
-            onHit = cross < 0f && cap != null ? (System.Action)(() =>
+            onHit = cross >= 0f && blockingPipe != null
+                ? (System.Action)(() => PipeBlockedFeedbackFX.Play(blockingPipe))
+                : cross < 0f && cap != null ? (System.Action)(() =>
             {
                 if (cap == null) return;
                 cap.transform.DOComplete();
                 cap.transform.DOPunchScale(cap.transform.localScale * 0.12f, 0.2f, 5, 0.5f).SetLink(cap);
             }) : null;
         }
-        bead.BumpTo(target, dir, () =>
-        {
-            PipeBlockedFeedbackFX.Play(this);
-            onHit?.Invoke();
-        });
+        bool redPipeFeedback = hitBead == null && hitLock == null && crossAhead >= 0f && blockingPipe != null;
+        bead.BumpTo(target, dir, onHit, hitPosition, playHitParticles: !redPipeFeedback);
+    }
+
+    private Vector3 ContactMidpoint(Bead bead, float obstacleDistance)
+    {
+        Evaluate(obstacleDistance, out var obstaclePosition, out _);
+        return (bead.transform.position + obstaclePosition) * .5f;
     }
 
     /// <summary>Crossings use the fixed board geometry, independent of intro/fall transforms.</summary>
@@ -734,8 +743,9 @@ public class RodGenerator : MonoBehaviour
     }
 
     /// <summary>First pipe distance (towards dir) where one of this nut's blocking pipes crosses this pipe; -1 = none.</summary>
-    private float CrossingAhead(Bead bead, int dir)
+    private float CrossingAhead(Bead bead, int dir, out RodGenerator blockingPipe)
     {
+        blockingPipe = null;
         if (blockAtCrossings)
         {
             float nearest = -1f, gapMin = float.MaxValue;
@@ -743,11 +753,16 @@ public class RodGenerator : MonoBehaviour
             {
                 if (c.rod.IsCleared) continue;
                 float gap = (c.distance - bead.Distance) * dir;
-                if (gap > 0f && gap < gapMin) { gapMin = gap; nearest = c.distance; }
+                if (gap > 0f && gap < gapMin) { gapMin = gap; nearest = c.distance; blockingPipe = c.rod; }
             }
             if (nearest >= 0f) return nearest;
         }
-        var blockers = BlockersOf(bead);
+        // Only inspect blockers on the side the nut is actually moving toward.
+        var blockers = new List<RodGenerator>();
+        AddOpen(blockers, dir > 0 ? _exitBlockEnd : _exitBlockStart);
+        var paths = dir > 0 ? _pathBlockEnd : _pathBlockStart;
+        if (paths != null && _nutIndex.TryGetValue(bead, out int index) && index < paths.Length)
+            AddOpen(blockers, paths[index]);
         if (blockers.Count == 0) return -1f;
         float tube = 0.22f;
         var deformer = GetComponentInChildren<SplineMeshDeformer>();
@@ -763,7 +778,24 @@ public class RodGenerator : MonoBehaviour
                 Vector3 local = r.splineContainer.transform.InverseTransformPoint(p - DepthOffset + r.DepthOffset);
                 SplineUtility.GetNearestPoint(r.splineContainer.Spline, (float3)local, out float3 nearest, out _, 4, 2);
                 Vector3 world = r.splineContainer.transform.TransformPoint((Vector3)nearest) - r.DepthOffset + DepthOffset;
-                if (Vector3.Distance(world, p) < touchWorld) return d;
+                if (Vector3.Distance(world, p) < touchWorld)
+                {
+                    blockingPipe = r;
+                    return d;
+                }
+            }
+        }
+        // An exit blocker can touch the nut beyond the last spline sample
+        // (for example the neighbouring pipe's end cap). The level's exit
+        // blocker data still identifies the pipe that closes this open end.
+        if (dir > 0 ? endOpen : startOpen)
+        {
+            var exitBlockers = dir > 0 ? _exitBlockEnd : _exitBlockStart;
+            foreach (var rod in exitBlockers)
+            {
+                if (rod == null || rod == this || rod.IsCleared) continue;
+                blockingPipe = rod;
+                return dir > 0 ? _splineLength : 0f;
             }
         }
         return -1f;
@@ -840,8 +872,8 @@ public class RodGenerator : MonoBehaviour
         if (hideWhenEmpty && beads.Count == 0 && _exitingBeads.Count == 0 && !_isHiding)
         {
             _isHiding = true;
-            if (fallWhenEmpty) { StartCoroutine(Fall()); return; }
             PipeGhostOutlineFX.Play(this);
+            if (fallWhenEmpty) { StartCoroutine(Fall(bead.transform.position)); return; }
             Vector3 center = GetVisualCenter();
             Vector3 localCenter = transform.InverseTransformPoint(center);
             Vector3 initialScale = transform.localScale;
@@ -859,72 +891,56 @@ public class RodGenerator : MonoBehaviour
         }
     }
 
-    /// <summary>The empty pipe (with its caps and locks) drops off the board. It touches nothing.</summary>
-    private System.Collections.IEnumerator Fall()
+    /// <summary>Drop and turn about the model centre, independently of its imported pivot.</summary>
+    private System.Collections.IEnumerator Fall(Vector3 releasePosition)
     {
-        yield return new WaitForSeconds(0.12f);   // let the last nut clear the end
+        yield return new WaitForSeconds(PipeGhostOutlineFX.GetFallDelay(this));
         transform.DOKill();
-        foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;   // no taps, no hits
+        foreach (var collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
+        // A dynamic body would add a second, pivot-dependent motion to this pose.
+        var body = GetComponent<Rigidbody>();
+        if (body != null) { body.isKinematic = true; body.detectCollisions = false; }
 
-        Vector3 center = MassCenter();
-        var rb = gameObject.GetComponent<Rigidbody>();
-        if (rb == null) rb = gameObject.AddComponent<Rigidbody>();
-        rb.detectCollisions = false;
-        rb.useGravity = false;   // custom gravity below, so the drop speed can be tuned
-        rb.interpolation = RigidbodyInterpolation.Interpolate;
-        rb.linearDamping = 0f;
-        rb.angularDamping = 0f;
-        rb.automaticCenterOfMass = false;
-        rb.centerOfMass = transform.InverseTransformPoint(center);   // real middle of the bent tube
-        rb.automaticInertiaTensor = false;
-        rb.inertiaTensor = Vector3.one;
-        rb.inertiaTensorRotation = Quaternion.identity;
+        Vector3 center = GetVisualCenter();
+        Vector3 localCenter = transform.InverseTransformPoint(center);
+        Quaternion rotation = transform.rotation;
+        Vector3 normal = Camera.main != null ? -Camera.main.transform.forward : -splineContainer.transform.forward;
+        Vector3 up = Vector3.ProjectOnPlane(Vector3.up, normal).normalized;
+        Vector3 side = Vector3.Cross(up, normal).normalized;
+        float sign = Vector3.Dot(releasePosition - center, side) < 0f ? -1f : 1f;
+        Vector3 drift = normal * fallOffBoard + side * (sign * fallDrift);
+        Vector3 gravity = Vector3.ProjectOnPlane(Physics.gravity, normal) * fallGravity;
+        var points = FallBodyPoints(out float radius);
+        float minDepth = float.MaxValue;
+        foreach (var point in points)
+            minDepth = Mathf.Min(minDepth, Vector3.Dot(transform.TransformPoint(point), normal) - radius);
+        minDepth += fallKeepInFront;
 
-        // Released from a vertical board: it simply starts dropping (no jump), comes off the board
-        // towards the camera and tips over a little. Gravity alone adds no spin, so only the release does.
-        Vector3 boardNormal = -splineContainer.transform.forward;   // towards the camera
-        Vector3 up = Vector3.ProjectOnPlane(Vector3.up, boardNormal).normalized;
-        if (up.sqrMagnitude < 1e-4f) up = Vector3.up;
-        Vector3 side = Vector3.Cross(up, boardNormal).normalized;   // top tips towards the camera
-        Vector3 targetVelocity = boardNormal * fallOffBoard + side * UnityEngine.Random.Range(-fallDrift, fallDrift);
-        Vector3 targetSpin = (side * fallTipOver * UnityEngine.Random.Range(0.7f, 1.1f)
-                              + boardNormal * UnityEngine.Random.Range(-fallTurn, fallTurn)
-                              + UnityEngine.Random.onUnitSphere * (fallRandomSpin * UnityEngine.Random.Range(0.5f, 1f))) * Mathf.Deg2Rad;
-        rb.linearVelocity = Vector3.zero;
-        rb.angularVelocity = Vector3.zero;
-        rb.maxAngularVelocity = 50f;
-
-        // Body points (spline samples + cap tips) in the rigidbody's own frame. Every step the
-        // deepest one is kept in front of the board plane it started on, so tipping/spinning
-        // never pushes an end into the background.
-        var bodyPoints = FallBodyPoints(out float bodyRadius);
-        float startDepth = float.MaxValue;
-        foreach (var lp in bodyPoints) startDepth = Mathf.Min(startDepth, Vector3.Dot(transform.TransformPoint(lp), boardNormal));
-        float minDepth = startDepth - bodyRadius + fallKeepInFront;
-
-        // Soft release: gravity, drift and spin all build up from zero, so the pipe starts moving
-        // gently (like it comes loose) instead of jumping to full speed in one frame.
         float time = 0f;
-        Vector3 gravity = Physics.gravity * fallGravity;
-        float ease = Mathf.Max(0.01f, fallEaseIn);
-        float previousK = 0f;
+        float ease = Mathf.Max(.01f, fallEaseIn);
         while (time < fallLifetime)
         {
-            yield return new WaitForFixedUpdate();
-            if (time == 0f) PipeGhostOutlineFX.Play(this);
-            time += Time.fixedDeltaTime;
-            float k = time >= ease ? 1f : Mathf.SmoothStep(0f, 1f, time / ease);
-            float dk = k - previousK;
-            previousK = k;
-            if (dk > 0f)
-            {
-                rb.AddForce(targetVelocity * dk, ForceMode.VelocityChange);
-                rb.AddTorque(targetSpin * dk, ForceMode.VelocityChange);   // inertia is 1: torque change = spin change
-            }
-            rb.AddForce(gravity * k, ForceMode.Acceleration);
-            KeepInFront(rb, bodyPoints, bodyRadius, boardNormal, minDepth);
+            yield return null;
+            time += Time.deltaTime;
+            // Angular speed builds up gently; gravity starts from rest.
+            float turnTime = time < ease ? time * time / (2f * ease) : time - ease * .5f;
+            Quaternion turn = Quaternion.AngleAxis(sign * fallTurn * turnTime, normal)
+                * Quaternion.AngleAxis(fallTipOver * turnTime, side);
+            ApplyFallPose(center + drift * time + gravity * (.5f * time * time), turn * rotation, localCenter);
+
+            // Depth-only clearance prevents tilted ends from entering the background.
+            float deepest = float.MaxValue;
+            foreach (var point in points)
+                deepest = Mathf.Min(deepest, Vector3.Dot(transform.TransformPoint(point), normal) - radius);
+            if (deepest < minDepth) transform.position += normal * (minDepth - deepest);
         }
         gameObject.SetActive(false);
+    }
+
+    private void ApplyFallPose(Vector3 center, Quaternion rotation, Vector3 localCenter)
+    {
+        transform.rotation = rotation;
+        transform.position = center - transform.TransformVector(localCenter);
     }
 
     /// <summary>Spline samples plus a point past each end (the caps), in this transform's local space.</summary>
@@ -950,38 +966,6 @@ public class RodGenerator : MonoBehaviour
         if ((a - a2).sqrMagnitude > 1e-8f) pts.Add(transform.InverseTransformPoint(a + (a - a2).normalized * capLen));
         if ((b - b2).sqrMagnitude > 1e-8f) pts.Add(transform.InverseTransformPoint(b + (b - b2).normalized * capLen));
         return pts;
-    }
-
-    /// <summary>Pushes the falling body towards the camera if any part went deeper than minDepth.</summary>
-    private void KeepInFront(Rigidbody rb, List<Vector3> localPoints, float radius, Vector3 normal, float minDepth)
-    {
-        // pose after this physics step (transform may still hold the interpolated pose)
-        var m = Matrix4x4.TRS(rb.position, rb.rotation, transform.lossyScale);
-        float deepest = float.MaxValue;
-        foreach (var lp in localPoints) deepest = Mathf.Min(deepest, Vector3.Dot(m.MultiplyPoint3x4(lp), normal));
-        float deficit = minDepth - (deepest - radius);
-        if (deficit <= 0f) return;
-        rb.position += normal * deficit;
-        float vn = Vector3.Dot(rb.linearVelocity, normal);
-        if (vn < 0f) rb.linearVelocity -= normal * vn;   // stop sinking, keep falling down
-    }
-
-    /// <summary>Centre of mass of the tube: average of the spline weighted by length (world space).</summary>
-    private Vector3 MassCenter()
-    {
-        if (_spline == null || _splineLength <= 0f) return GetVisualCenter();
-        int n = Mathf.Clamp(Mathf.CeilToInt(_splineLength / 0.1f), 8, 400);
-        Vector3 prev = splineContainer.EvaluatePosition(0f), sum = Vector3.zero;
-        float total = 0f;
-        for (int i = 1; i <= n; i++)
-        {
-            Vector3 p = splineContainer.EvaluatePosition(i / (float)n);
-            float w = Vector3.Distance(prev, p);
-            sum += (prev + p) * 0.5f * w;
-            total += w;
-            prev = p;
-        }
-        return total > 1e-5f ? sum / total : GetVisualCenter();
     }
 
     private Vector3 GetVisualCenter()

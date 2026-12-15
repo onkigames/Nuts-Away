@@ -36,7 +36,7 @@ public class WinPanel : BaseUIPanel
     [Header("Timing")]
     [Tooltip("Wait after the win so the last nut and the falling pipes can finish")]
     [SerializeField] private float openDelay = 0.9f;
-    [SerializeField] private float dimAlpha = 0.97f;
+    [SerializeField] private float dimAlpha = 0.99f;
     [SerializeField] private float panelDelay = 0.35f;
     [SerializeField] private float titleDelay = 0.6f;
     [SerializeField] private float rewardShrinkDuration = 0.24f;
@@ -57,6 +57,11 @@ public class WinPanel : BaseUIPanel
         AutoBind();
         if (nextButton != null) nextButton.onClick.AddListener(Claim);
         if (doubleButton != null) doubleButton.onClick.AddListener(DoubleClaim);
+        if (doubleButton != null && !GameConfig.DoubleRewardEnabled)
+        {
+            doubleButton.gameObject.SetActive(false);   // off for now
+            CenterNext();
+        }
         Hide();
     }
 
@@ -68,6 +73,22 @@ public class WinPanel : BaseUIPanel
         DOTween.Kill(this);
         _intro?.Kill();
         _idle?.Kill();
+    }
+
+    /// <summary>x2 hidden: the level button alone, centred horizontally (same height).</summary>
+    private void CenterNext()
+    {
+        if (nextButton == null) return;
+        var rt = (RectTransform)nextButton.transform;
+        var parent = rt.parent as RectTransform;
+        if (parent == null) return;
+        float y = rt.anchoredPosition.y;
+        Vector2 size = rt.rect.size;
+        rt.anchorMin = new Vector2(0.5f, rt.anchorMin.y);
+        rt.anchorMax = new Vector2(0.5f, rt.anchorMax.y);
+        rt.pivot = new Vector2(0.5f, rt.pivot.y);
+        rt.sizeDelta = new Vector2(size.x, rt.sizeDelta.y);
+        rt.anchoredPosition = new Vector2(0f, y);
     }
 
     /// <summary>Fills empty references by object name (so the panel keeps working if the hierarchy is moved).</summary>
@@ -169,7 +190,7 @@ public class WinPanel : BaseUIPanel
         if (panel != null) panel.localScale = Vector3.zero;
         var buttons = new List<RectTransform>();
         if (nextButton != null) buttons.Add((RectTransform)nextButton.transform);
-        if (doubleButton != null) buttons.Add((RectTransform)doubleButton.transform);
+        if (doubleButton != null && doubleButton.gameObject.activeSelf) buttons.Add((RectTransform)doubleButton.transform);
         foreach (var b in buttons) b.localScale = Vector3.zero;
 
         if (titleAnimator != null)

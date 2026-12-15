@@ -11,7 +11,7 @@ Shader "NutsAway/Pipe Ghost Unlit"
     }
     SubShader
     {
-        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent+100" }
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Transparent" "Queue"="Transparent" }
         Pass
         {
             Name "PipeGhost"
@@ -35,6 +35,12 @@ Shader "NutsAway/Pipe Ghost Unlit"
             {
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                // Keep the projected contour, but let every gameplay surface occlude it.
+                #if UNITY_REVERSED_Z
+                    output.positionCS.z = 0;
+                #else
+                    output.positionCS.z = output.positionCS.w;
+                #endif
                 output.uv = input.uv;
                 return output;
             }

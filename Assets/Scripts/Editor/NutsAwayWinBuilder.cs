@@ -19,7 +19,7 @@ public static class NutsAwayWinBuilder
     private const string TitlePrefab = WinArt + "/Title/BBreaker_Completed.prefab";
     private const string FontAssetPath = Root + "/Fonts/Mikado-Black SDF.asset";
     private const float TitleScale = 0.5f;
-    private const float DimAlpha = 0.97f;   // linear color space: 0.9 still lets ~half the brightness through
+    private const float DimAlpha = 0.99f;   // linear color space: 0.9 still lets ~half the brightness through
     private const string DoneKey = "NutsAway.WinBuilder.v2";
 
     static NutsAwayWinBuilder()

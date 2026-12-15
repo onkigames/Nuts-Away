@@ -54,6 +54,7 @@ public class NutsAwayGame : MonoBehaviour
     [Tooltip("Where the nut rests on the slot post: 0 = at the base, 1 = at the tip")]
     [Range(0f, 1f)] [SerializeField] private float nutRestOnPost = 0.45f;
     public float NutSizeInSlot => nutFitOnPost;
+    public System.Collections.Generic.IReadOnlyList<ExtraSlot> ExtraSlots => extraSlots;
 
     [Header("Rules (open design decisions)")]
     [Tooltip("Matching nuts in temporary slots jump into a newly active box")]

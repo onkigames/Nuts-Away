@@ -14,6 +14,8 @@ public class PipeLock : MonoBehaviour
     [Tooltip("Turns the padlock model to face the camera while locked")]
     [SerializeField] private Transform pivot;
     [SerializeField] private Animator animator;
+    [Tooltip("Tilt the padlock along the pipe direction (off = always upright)")]
+    [SerializeField] private bool alignToPipe = true;
     [Tooltip("Seconds the open animation plays before the lock falls")]
     [SerializeField] private float openTime = 0.4f;
 
@@ -195,9 +197,34 @@ public class PipeLock : MonoBehaviour
     {
         var cam = Camera.main;
         if (cam == null) return;
-        if (pivot != null) pivot.rotation = Quaternion.LookRotation(-cam.transform.forward, cam.transform.up)
+        Vector3 up = PipeUp(cam);
+        if (pivot != null) pivot.rotation = Quaternion.LookRotation(-cam.transform.forward, up)
                                               * Quaternion.AngleAxis(_introRoll, Vector3.forward);
-        if (countText != null) countText.transform.rotation = Quaternion.LookRotation(cam.transform.forward, cam.transform.up);
+        if (countText != null) countText.transform.rotation = Quaternion.LookRotation(cam.transform.forward, up);
+    }
+
+    /// <summary>
+    /// The padlock lies across the pipe: its "up" (shackle) is perpendicular to the pipe on screen. On flat pipes
+    /// it points up (never upside down); on upright pipes it points away from the board centre.
+    /// </summary>
+    private Vector3 PipeUp(Camera cam)
+    {
+        if (!alignToPipe) return cam.transform.up;
+        Vector3 view = cam.transform.forward;
+        Vector3 tangent = Vector3.ProjectOnPlane(transform.forward, view);
+        if (tangent.sqrMagnitude < 1e-6f) return cam.transform.up;
+        Vector3 side = Vector3.Cross(view, tangent).normalized;   // in the screen plane, across the pipe
+        float upness = Vector3.Dot(side, cam.transform.up);
+        if (Mathf.Abs(upness) > 0.35f)
+        {
+            // flat-ish pipe: shackle up, never upside down
+            if (upness < 0f) side = -side;
+            return side;
+        }
+        // upright pipe: shackle sideways, away from the board centre
+        Vector3 outward = Vector3.ProjectOnPlane(transform.position - cam.transform.position, view);
+        if (Vector3.Dot(side, outward) < 0f) side = -side;
+        return side;
     }
 
     private void LateUpdate()

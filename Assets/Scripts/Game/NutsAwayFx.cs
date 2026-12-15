@@ -20,7 +20,7 @@ public static class NutsAwayFx
         var prefab = Resources.Load<GameObject>("NutsAwayFx/" + name);
         if (prefab == null) return null;
 
-        if (align == null && Camera.main != null)
+        if ((align == null || fx == Fx.WrongTapHit) && Camera.main != null)
             position -= Camera.main.transform.forward * 0.3f;
 
         Quaternion orientation = rotation.HasValue ? rotation.Value * prefab.transform.localRotation

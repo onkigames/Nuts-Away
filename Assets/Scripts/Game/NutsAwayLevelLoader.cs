@@ -358,9 +358,9 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
         foreach (int c in level.queue) queue.Add(ToColor(c));
 
         if (g != null) g.BeginLevel(new List<RodGenerator>(_pipes), queue);
-        else Debug.LogWarning("[NutsAway] No NutsAwayGame in the scene, pipes only", this);
+        //else Debug.LogWarning("[NutsAway] No NutsAwayGame in the scene, pipes only", this);
 
-        Debug.Log("[NutsAway] Level " + Data.Level + " (layout " + level.id + ") · " + level.name + " — " + level.lesson, this);
+        //Debug.Log("[NutsAway] Level " + Data.Level + " (layout " + level.id + ") · " + level.name + " — " + level.lesson, this);
         LevelLoaded?.Invoke(level);
     }
 

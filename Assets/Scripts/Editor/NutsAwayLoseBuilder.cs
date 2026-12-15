@@ -20,7 +20,7 @@ public static class NutsAwayLoseBuilder
     private const string TitlePrefab = LoseArt + "/Title/BBreaker_LevelFailed.prefab";
     private const string FontAssetPath = Root + "/Fonts/Mikado-Black SDF.asset";
     private const float TitleScale = 0.476f;   // @2x letters, 1681 px wide at 1 -> 800 px like the mockup
-    private const float DimAlpha = 0.97f;
+    private const float DimAlpha = 0.99f;
     private const string DoneKey = "NutsAway.LoseBuilder.v1";
 
     static NutsAwayLoseBuilder()
@@ -155,6 +155,7 @@ public static class NutsAwayLoseBuilder
         if (dimAlphaProp != null) dimAlphaProp.floatValue = DimAlpha;
         so.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(panelScript);
+        NutsAwayFeatureBuilder.BuildRevive(panelScript);   // Out Of Space title animation, slot +1, slots over the dim
 
         var scene = lose.gameObject.scene;
         EditorSceneManager.MarkSceneDirty(scene);

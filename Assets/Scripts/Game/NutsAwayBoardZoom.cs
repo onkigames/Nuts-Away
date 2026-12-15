@@ -23,7 +23,9 @@ public class NutsAwayBoardZoom : MonoBehaviour
     private static int _lastNutTapFrame = -1;
     public static void NotifyNutTap() => _lastNutTapFrame = Time.frameCount;
     private static NutsAwayBoardZoom _touchInputOwner;
-    public static bool HandlesTouchInput => _touchInputOwner != null && _touchInputOwner._ready &&
+    public static bool HandlesPointerInput => _touchInputOwner != null &&
+        _touchInputOwner.isActiveAndEnabled && _touchInputOwner._ready;
+    public static bool HandlesTouchInput => HandlesPointerInput &&
         (Application.isMobilePlatform || Input.touchCount > 0);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -46,6 +48,7 @@ public class NutsAwayBoardZoom : MonoBehaviour
     private Vector2 _dragStart, _dragPrevious;
     private Bead _touchTapCandidate, _pendingTouchTap;
     private Vector2 _touchRelease;
+    private float _pendingTapExpires;
     private Vector2 _lastScreenSize;
     private float _lastTop;
     private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
@@ -184,7 +187,6 @@ public class NutsAwayBoardZoom : MonoBehaviour
             if (touch.phase == TouchPhase.Began)
             {
                 BeginDrag(touch.position);
-                _touchTapCandidate = _dragCandidate ? FindTouchNut(touch.position) : null;
                 // A fresh finger is a new gesture, even immediately after a pan.
                 _touchConsumed = false;
                 _suppressUntil = 0f;
@@ -193,8 +195,7 @@ public class NutsAwayBoardZoom : MonoBehaviour
             if (touch.phase == TouchPhase.Ended && !_dragging && !_touchConsumed &&
                 _touchTapCandidate != null && CanStart(touch.position))
             {
-                _pendingTouchTap = _touchTapCandidate;
-                _touchRelease = touch.position;
+                QueueNutTap(touch.position);
             }
             if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled) EndDrag();
             return;
@@ -202,6 +203,8 @@ public class NutsAwayBoardZoom : MonoBehaviour
         Vector2 mouse = Input.mousePosition;
         if (Input.GetMouseButtonDown(0)) BeginDrag(mouse);
         if (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)) ContinueDrag(mouse);
+        if (Input.GetMouseButtonUp(0) && !_dragging && _touchTapCandidate != null && CanStart(mouse))
+            QueueNutTap(mouse);
         if (!Input.GetMouseButton(0)) EndDrag();
         float wheel = Input.mouseScrollDelta.y;
         if (Mathf.Abs(wheel) > 0.001f && CanStart(mouse))
@@ -230,7 +233,10 @@ public class NutsAwayBoardZoom : MonoBehaviour
         // Stop a zoom tail before picking a nut or starting a new pan.
         _targetZoom = Zoom;
         _pendingPan = Vector3.zero;
+        _pendingTouchTap = null;
         _dragCandidate = CanStart(screen);
+        _touchTapCandidate = _dragCandidate ? FindTouchNut(screen) : null;
+        _suppressUntil = 0f;
         _dragging = false;
         _dragStart = _dragPrevious = screen;
     }
@@ -240,7 +246,7 @@ public class NutsAwayBoardZoom : MonoBehaviour
         if (!_dragCandidate) return;
         float threshold = Input.touchCount > 0
             ? TouchDragThreshold * (_touchTapCandidate != null ? 1.75f : 1f)
-            : Mathf.Max(10f, Screen.height * 0.008f);
+            : Mathf.Max(10f, Screen.height * 0.008f) * (_touchTapCandidate != null ? 1.75f : 1f);
         if (!_dragging && (screen - _dragStart).sqrMagnitude < threshold * threshold) return;
         _dragging = true;
         _suppressUntil = Time.unscaledTime + 0.15f;
@@ -271,14 +277,27 @@ public class NutsAwayBoardZoom : MonoBehaviour
             if (_board.position != before || Zoom != previousZoom) RefreshNuts(Zoom / previousZoom);
         }
         var nut = _pendingTouchTap;
+        if (nut == null) return;
+        if (!_ready || Time.unscaledTime > _pendingTapExpires || BlocksNutInput ||
+            Time.timeScale <= 0f || !CanStart(_touchRelease) || nut.IsExiting ||
+            nut.ParentRod == null || nut.ParentRod.IsIntroPlaying)
+        {
+            _pendingTouchTap = null;
+            return;
+        }
+        // Keep a deliberate tap through the end of a short bump/settle rather
+        // than losing it between pointer-down and pointer-up.
+        if (nut.IsMoving || _lastNutTapFrame == Time.frameCount) return;
         _pendingTouchTap = null;
-        // Mobile picking owns the whole gesture instead of depending on a
-        // collider receiving both pointer-down and pointer-up.
-        if (!_ready || nut == null || _lastNutTapFrame == Time.frameCount || BlocksNutInput ||
-            Time.timeScale <= 0f || !CanStart(_touchRelease)) return;
-        if (nut.IsMoving || nut.IsExiting || nut.ParentRod == null || nut.ParentRod.IsIntroPlaying) return;
         NotifyNutTap();
         nut.ParentRod.Tap(nut);
+    }
+
+    private void QueueNutTap(Vector2 screen)
+    {
+        _pendingTouchTap = _touchTapCandidate;
+        _touchRelease = screen;
+        _pendingTapExpires = Time.unscaledTime + .35f;
     }
 
     private Bead FindTouchNut(Vector2 screen)

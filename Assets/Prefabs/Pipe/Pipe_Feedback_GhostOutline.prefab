@@ -164,13 +164,12 @@ MonoBehaviour:
   hideWhenEmpty: 1
   fallWhenEmpty: 1
   fallGravity: 3
-  fallTipOver: 25
-  fallOffBoard: 0.6
-  fallTurn: 10
-  fallDrift: 0.25
-  fallRandomSpin: 35
-  fallEaseIn: 0.35
-  fallLifetime: 3
+  fallTipOver: 22
+  fallOffBoard: 0.7
+  fallTurn: 75
+  fallDrift: 0.3
+  fallEaseIn: 0.18
+  fallLifetime: 2
   fallKeepInFront: 0
   spawnStagger: 0.05
   screwOnIntro: 1
@@ -233,7 +232,26 @@ MonoBehaviour:
   radiusMultiplier: 1.15
   duration: 1.5
   depthBehind: 0.04
-  ghostColor: {r: 0.863, g: 0.906, b: 1, a: 1}
+  ghostColor: {r: 1, g: 1, b: 1, a: 1}
+  enableGlowWave: 1
+  startRadiusMultiplier: 1.25
+  endRadiusMultiplier: 6
+  glowDuration: 0.48
+  glowWidth: 0.22
+  glowIntensity: 1
+  innerSoftness: 1
+  outerSoftness: 0.25
+  startDelay: 0.035
+  glowFadeStart: 0.05
+  glowFadePower: 2.85
+  glowColor: {r: 1, g: 1, b: 1, a: 1}
+  sdfMaxResolution: 256
+  sdfWorldTexel: 0.018
+  enableWhiteFlash: 1
+  whiteFlashDuration: 0.2
+  whiteFlashIntensity: 1
+  whiteFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  fallStartDelay: 0.05
 --- !u!114 &3776294556526361113
 MonoBehaviour:
   m_ObjectHideFlags: 0

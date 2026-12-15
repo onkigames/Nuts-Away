@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b737bc31248431586bf45885864b4d1, type: 3}
+  m_Name: SDKSettings
+  m_EditorClassIdentifier: 
+  LogsType: 0
+  _debug: 1
+  _adConsentGranted: 1
+  _eeaUser: 0
+  _requestAtt: 1
+  _adjustToken: 1o0i2oqapp6o
+  AdjustLevelsData:
+  - Level: 5
+    Token: xszikl
+  - Level: 10
+    Token: 2jxstq
+  - Level: 20
+    Token: j25s1d
+  - Level: 30
+    Token: rfxu80
+  - Level: 40
+    Token: bmyoma
+  - Level: 50
+    Token: 7y8t0z
+  - Level: 100
+    Token: f02572

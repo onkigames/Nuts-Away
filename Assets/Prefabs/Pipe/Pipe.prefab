@@ -16,7 +16,7 @@ GameObject:
   - component: {fileID: 1488438297878564129}
   - component: {fileID: 7463165874872440271}
   - component: {fileID: 3776294556526361113}
-  m_Layer: 9
+  m_Layer: 0
   m_Name: Pipe
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -163,14 +163,13 @@ MonoBehaviour:
   endOpen: 0
   hideWhenEmpty: 1
   fallWhenEmpty: 1
-  fallGravity: 3
-  fallTipOver: 25
-  fallOffBoard: 0.6
-  fallTurn: 10
-  fallDrift: 0.25
-  fallRandomSpin: 35
-  fallEaseIn: 0.35
-  fallLifetime: 3
+  fallGravity: 7
+  fallTipOver: 22
+  fallOffBoard: 0.7
+  fallTurn: 75
+  fallDrift: 0.3
+  fallEaseIn: 0.18
+  fallLifetime: 1
   fallKeepInFront: 0
   spawnStagger: 0.05
   screwOnIntro: 1
@@ -231,9 +230,28 @@ MonoBehaviour:
   dashGap: 0.15
   lineWidth: 0.055
   radiusMultiplier: 1.15
-  duration: 1.5
+  duration: 0.45
   depthBehind: 0.04
-  ghostColor: {r: 0.863, g: 0.906, b: 1, a: 1}
+  ghostColor: {r: 1, g: 1, b: 1, a: 0.29803923}
+  enableGlowWave: 1
+  startRadiusMultiplier: 1.15
+  endRadiusMultiplier: 3
+  glowDuration: 0.48
+  glowWidth: 0.22
+  glowIntensity: 0.35
+  innerSoftness: 1
+  outerSoftness: 0.25
+  startDelay: 0.035
+  glowFadeStart: 0.05
+  glowFadePower: 2.85
+  glowColor: {r: 1, g: 1, b: 1, a: 1}
+  sdfMaxResolution: 256
+  sdfWorldTexel: 0.018
+  enableWhiteFlash: 1
+  whiteFlashDuration: 0.2
+  whiteFlashIntensity: 0.2
+  whiteFlashColor: {r: 1, g: 1, b: 1, a: 1}
+  fallStartDelay: 0.05
 --- !u!114 &3776294556526361113
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -248,8 +266,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PipeBlockedFeedbackFX
   flashColor: {r: 1, g: 0.25, b: 0.25, a: 1}
   rimColor: {r: 1, g: 0.5, b: 0.4, a: 1}
-  baseBlend: 0.25
-  rimIntensity: 0.2
+  baseBlend: 0.4
+  rimIntensity: 0.3
   attack: 0.055
   hold: 0.095
   recovery: 0.28
