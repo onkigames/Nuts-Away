@@ -50,6 +50,7 @@ public class NutsAwayBoardZoom : MonoBehaviour
     private Vector2 _touchRelease;
     private float _pendingTapExpires;
     private Vector2 _lastScreenSize;
+    private Vector3? _homePosition;
     private float _lastTop;
     private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
     private readonly List<MeshRenderer> _touchRenderers = new List<MeshRenderer>();
@@ -90,6 +91,51 @@ public class NutsAwayBoardZoom : MonoBehaviour
         _pendingSetup = true;
         _pinching = _touchConsumed = _mousePanning = false;
         EndDrag();
+    }
+
+    /// <summary>
+    /// Called by the loader after the pipes are built but before they appear. Shrinks the board to its fitted size
+    /// right away, so big levels do not snap smaller after the intro. Nuts are not spawned yet: a nut radius margin
+    /// (slightly generous) is added, so FinishSetup later finds the board already fits and does not change it.
+    /// </summary>
+    public void PreFit()
+    {
+        if (_loader == null) return;
+        _board = _loader.BoardRoot;
+        _camera = Camera.main;
+        if (_board == null || _camera == null) return;
+        if (_homePosition == null) _homePosition = _board.position;
+        _board.position = _homePosition.Value;
+        NutsAwayBoardMask.MeasureNow();
+        bool any = false;
+        foreach (var rod in _loader.Pipes)
+        {
+            if (rod == null) continue;
+            float margin = rod.NutWorldRadius * 1.05f;
+            foreach (var mf in rod.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int c = 0; c < 8; c++)
+                {
+                    var p = mf.transform.TransformPoint(mb.center + Vector3.Scale(mb.extents,
+                        new Vector3((c & 1) == 0 ? -1 : 1, (c & 2) == 0 ? -1 : 1, (c & 4) == 0 ? -1 : 1)));
+                    var nut = new Bounds(p, Vector3.one * margin * 2f);
+                    if (!any) { _bounds = nut; any = true; }
+                    else _bounds.Encapsulate(nut);
+                }
+            }
+        }
+        if (!any) return;
+        _basePosition = _board.position;
+        _baseScale = _board.localScale;
+        _localCenter = _board.InverseTransformPoint(_bounds.center);
+        Zoom = 1f;
+        _ready = true;
+        ChangeZoom(1f, ScreenCenter, ScreenCenter, false);   // clamps to the fitted size and places the board
+        _ready = false;
+        Zoom = 1f;   // the fitted scale becomes the new base in OnLevelLoaded
+        _targetZoom = 1f;
     }
 
     private void FinishSetup()

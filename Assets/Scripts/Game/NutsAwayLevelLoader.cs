@@ -357,6 +357,7 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
                 if (version != _loadVersion) yield break;
             }
         }
+        GetComponent<NutsAwayBoardZoom>()?.PreFit();   // final size before anything is visible: no scale snap later
         // 1) empty pipes pop in one after another, 2) then the nuts screw on
         foreach (var renderer in loadingRenderers) if (renderer != null) renderer.enabled = true;
         float pipesDone = 0f;

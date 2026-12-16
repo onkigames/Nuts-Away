@@ -97,10 +97,10 @@ MonoBehaviour:
   nutHeightOnPeg: 0.6
   lid: {fileID: 8835521509641777919}
   lidDropHeight: 1.6
-  lidFallTime: 0.38
-  closedHold: 0.18
+  lidFallTime: 0.22
+  closedHold: 0.05
   completeSfxLead: 0.08
-  leaveTime: 0.42
+  leaveTime: 0.32
   leaveDip: 0.06
   enterTime: 0.45
   enterSquash: 0.14

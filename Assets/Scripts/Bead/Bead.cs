@@ -27,6 +27,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     [Tooltip("How much further past the pipe exit (pipe units) the nut moves before the Exit Hold interval starts")]
     [SerializeField] private float exitHoldDistance = 0.5f;
     [SerializeField] private float flySpeed = 14f;
+    [SerializeField, Range(0.3f, 1f)] private float slotToBoxTimeScale = 0.6f;   // slot -> box flights are this much shorter
     [SerializeField] private float flyArc = 0.85f;
     [SerializeField] private float landPunch = 0.045f;
     
@@ -329,6 +330,8 @@ public class Bead : MonoBehaviour, IPointerClickHandler
             if (deformer != null)
                 _pipeTubeRadius = deformer.TubeRadius * Mathf.Abs(deformer.transform.lossyScale.x) / Mathf.Max(1e-4f, fit);
         }
+        bool fromSlot = transform.parent != null && transform.parent.GetComponentInParent<NutBox>() == null &&
+                        (transform.parent.GetComponentInParent<ExtraSlot>() != null || transform.parent.GetComponentInParent<NutSlotPoint>() != null);
         transform.SetParent(null, true);
         Vector3 start = transform.position;
         Quaternion startRot = transform.rotation;
@@ -376,6 +379,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         }
         float distance = Vector3.Distance(start, Destination());
         float duration = Mathf.Clamp(0.18f + distance / Mathf.Max(0.1f, flySpeed) * 0.45f, 0.26f, 0.7f);
+        if (fromSlot) duration *= slotToBoxTimeScale;   // waiting nut jumping into its box: quicker
         Vector3 launchVelocity = departure * releaseSpeed;
         Vector3 screenDirection = Vector3.ProjectOnPlane(Destination() - start, toCam).normalized;
         Vector3 landingVelocity = screenDirection * Mathf.Min(2.5f, distance / duration * 0.25f);

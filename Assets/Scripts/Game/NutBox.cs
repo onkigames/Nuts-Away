@@ -31,11 +31,11 @@ public class NutBox : MonoBehaviour
     [SerializeField] private Transform lid;
     [Tooltip("How far above its closed place the lid starts (x box height)")]
     [SerializeField] private float lidDropHeight = 1.6f;
-    [SerializeField] private float lidFallTime = 0.38f;
+    [SerializeField] private float lidFallTime = 0.22f;
     [Tooltip("Pause after the lid closes, before the box leaves")]
-    [SerializeField] private float closedHold = 0.18f;
+    [SerializeField] private float closedHold = 0.05f;
     [SerializeField] private float completeSfxLead = 0.08f;
-    [SerializeField] private float leaveTime = 0.42f;
+    [SerializeField] private float leaveTime = 0.32f;
     [Tooltip("Crouch before flying up (x box height)")]
     [SerializeField] private float leaveDip = 0.06f;
 
@@ -50,6 +50,8 @@ public class NutBox : MonoBehaviour
     public int Landed { get; private set; }
     public bool IsFull => Reserved >= Capacity;
     public bool IsReady { get; private set; }
+    /// <summary>Closed and flying away: done for the level's win check.</summary>
+    public bool IsLeaving { get; private set; }
   
     public float NutSize { get; private set; }
     /// <summary>Nut size in the box relative to its size on the pipe.</summary>
@@ -144,6 +146,7 @@ public class NutBox : MonoBehaviour
         Landed++;
         PlayLandingResponse();
         TryPlayComplete();
+        if (Landed >= Capacity) NutsAwayGame.Instance?.OnBoxProgress();   // the last box filling up can win the level
     }
 
     private void PlayLandingResponse()
@@ -208,7 +211,7 @@ public class NutBox : MonoBehaviour
             });
             seq.Append(DOVirtual.Float(0f, 1f, lidFallTime, t => lid.position = Vector3.LerpUnclamped(startWorld, hoverWorld, t))
                 .SetEase(Ease.InQuad));
-            seq.Append(DOVirtual.Float(0f, 1f, 0.07f, t => lid.localPosition = Vector3.Lerp(hoverLocal, closedLocal, t))
+            seq.Append(DOVirtual.Float(0f, 1f, 0.05f, t => lid.localPosition = Vector3.Lerp(hoverLocal, closedLocal, t))
                 .SetEase(Ease.Linear));
         }
         // 2) slam: sound (a touch before the lid lands, so it feels in sync) + squash of the whole box
@@ -221,12 +224,14 @@ public class NutBox : MonoBehaviour
             transform.localScale = _baseScale;
             _hit = PunchFromCenter(new Vector3(0.16f, -0.14f, 0.16f), 0.3f, 6, 0.55f).SetLink(gameObject);
         });
-        seq.AppendInterval(0.3f + closedHold);
+        seq.AppendInterval(0.18f + closedHold);
 
         // 3) small hop, then the closed box flies out
         Vector3 from = Vector3.zero, scale = Vector3.one;
         seq.AppendCallback(() =>
         {
+            IsLeaving = true;
+            NutsAwayGame.Instance?.OnBoxProgress();
             _hit?.Complete();
             from = transform.position - CenterOffset(transform.localScale);
             scale = transform.localScale;

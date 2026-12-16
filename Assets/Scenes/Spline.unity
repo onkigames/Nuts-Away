@@ -7619,10 +7619,11 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 2f89b14b1ef1df0418b2d9fa711b0d28, type: 3}
   - {fileID: 21300000, guid: 3e8a16478fd65e447b19923b8aa061bc, type: 3}
   coinSprite: {fileID: 21300000, guid: 0497a64a552d4df41818891ac0bb9c2c, type: 3}
-  openDelay: 0.9
+  openDelay: 0
   dimAlpha: 0.99
-  panelDelay: 0.35
+  panelDelay: 0
   firstWinScreenLevel: 4
+  swipeDelay: 0.1
   winSfxLead: 0.1
   titleDelay: 0.6
   rewardShrinkDuration: 0.24
@@ -9779,7 +9780,7 @@ MonoBehaviour:
   slotRow: {fileID: 2048767153}
   slotCount: 5
   slotSpacing: 1.5
-  slotTransferStagger: 0.09
+  slotTransferStagger: 0.05
   nutFitOnPost: 0.94
   nutRestOnPost: 0.6
   autoTransferFromSlots: 1
@@ -10909,7 +10910,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 38.420868}
-  m_LocalScale: {x: 1.2332915, y: 1.2332915, z: 1}
+  m_LocalScale: {x: 1.1454545, y: 1.1454545, z: 1}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 1364117816}
@@ -16343,7 +16344,7 @@ MonoBehaviour:
   game: {fileID: 1148959019}
   unitsPerPixel: 0.035
   boardCenterPx: {x: 180, y: 217.5}
-  fitAreaPx: {x: 280, y: 340}
+  fitAreaPx: {x: 320, y: 400}
   curveStepPx: 4
   cornerRadiusPx: 12
   minBendRadii: 1.3

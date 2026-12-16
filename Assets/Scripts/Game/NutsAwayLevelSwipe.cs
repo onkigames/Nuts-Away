@@ -54,8 +54,9 @@ public class NutsAwayLevelSwipe : MonoBehaviour
         var outSeq = DOTween.Sequence().SetUpdate(UpdateType.Manual);
         if (loader != null && Board(loader, out var root, out var shift))
             outSeq.Join(root.DOMove(root.position - shift, OutTime).SetEase(Ease.Linear));
-        foreach (var rt in TopBar())
-            outSeq.Join(rt.DOAnchorPosY(rt.anchoredPosition.y + TopBarLift, OutTime).SetEase(Ease.InSine));
+        if (!NutsAwayWinOutro.TopBarUp)   // usually already up: the win outro moved it
+            foreach (var rt in TopBar())
+                outSeq.Join(rt.DOAnchorPosY(rt.anchoredPosition.y + TopBarLift, OutTime).SetEase(Ease.InSine));
         yield return outSeq.WaitForCompletion();
 
         // 2) next level loads; its top bar is kept up and its board is placed off to the right once built

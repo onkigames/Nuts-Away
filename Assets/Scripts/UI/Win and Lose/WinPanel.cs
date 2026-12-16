@@ -37,7 +37,7 @@ public class WinPanel : BaseUIPanel
 
     [Header("Timing")]
     [Tooltip("Wait after the win so the last nut and the falling pipes can finish")]
-    [SerializeField] private float openDelay = 0.9f;
+    [SerializeField] private float openDelay = 0f;   // extra wait after the win outro
     [SerializeField] private float dimAlpha = 0.99f;
     [SerializeField] private float panelDelay = 0.35f;
     [SerializeField] private int firstWinScreenLevel = 4;   // wins of levels below this skip the panel
@@ -182,10 +182,13 @@ public class WinPanel : BaseUIPanel
             // Bouncy Breaker style: early levels have no Win panel, the reward goes in silently and the next level loads
             _claimed = true;
             Data.AddCoins(_reward);
-            DOVirtual.DelayedCall(Mathf.Max(0f, swipeDelay), NutsAwayLevelSwipe.PlayNext, true).SetTarget(this).SetLink(gameObject);
+            // box closes, slots wave out, box flies away, top bar goes up -> then the swipe
+            NutsAwayWinOutro.Play(false, () =>   // slots stay: they are the same in the next level
+                DOVirtual.DelayedCall(Mathf.Max(0f, swipeDelay), NutsAwayLevelSwipe.PlayNext, true).SetTarget(this).SetLink(gameObject));
             return;
         }
-        DOVirtual.DelayedCall(Mathf.Max(0f, openDelay), Present, true).SetTarget(this).SetLink(gameObject);
+        NutsAwayWinOutro.Play(true, () =>
+            DOVirtual.DelayedCall(Mathf.Max(0f, openDelay), Present, true).SetTarget(this).SetLink(gameObject));
     }
 
     /// <summary>The level that was just won (the saved level already moved on when it was won).</summary>

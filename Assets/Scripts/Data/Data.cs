@@ -20,7 +20,7 @@ public  class Data
     }
 
     public const string COINS_KEY = "COINS";
-    public static int Coins => PlayerPrefs.GetInt(COINS_KEY, 0);
+    public static int Coins => PlayerPrefs.GetInt(COINS_KEY,1000);
     public static void AddCoins(int amount)
     {
         PlayerPrefs.SetInt(COINS_KEY, Mathf.Max(0, Coins + amount));

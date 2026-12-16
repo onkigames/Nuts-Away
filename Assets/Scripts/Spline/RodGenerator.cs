@@ -315,6 +315,25 @@ public class RodGenerator : MonoBehaviour
     public float AppearDelay { get; set; }
     public float AppearDuration => appearDuration;
 
+    /// <summary>World-space radius of one nut on this pipe (nuts are not spawned yet when the board is fitted).</summary>
+    public float NutWorldRadius
+    {
+        get
+        {
+            if (beadPrefab == null) return 0f;
+            float r = 0f;
+            foreach (var mf in beadPrefab.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                var b = mf.sharedMesh.bounds;
+                var s = mf.transform.lossyScale;
+                Vector3 e = Vector3.Scale(b.extents, new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z)));
+                r = Mathf.Max(r, Mathf.Max(e.x, Mathf.Max(e.y, e.z)) + b.center.magnitude * Mathf.Abs(s.x));
+            }
+            return r * Mathf.Abs(transform.lossyScale.x);
+        }
+    }
+
     /// <summary>The empty pipe (screw, caps, locks) scales up around its own center with a soft overshoot.</summary>
     private void PlayAppear(float delay)
     {
@@ -544,7 +563,7 @@ public class RodGenerator : MonoBehaviour
         if (NutsAwayLevelLoader.Instance != null && NutsAwayLevelLoader.Instance.IsLoading) return;
         if (bead.IsExiting || IsIntroPlaying) return;
         if (!NutsAwayTutorial.AllowsTap(bead)) return;   // level 1: only the highlighted nut
-        NutsAwayTutorial.NotifyTap(bead);
+        NutsAwayTutorial.NotifyTap();
         if (NutsAwayGame.Instance != null) { NutsAwayGame.Instance.TryRescue(this, bead); return; }
 
         // no game manager in the scene: just let removable nuts fly away

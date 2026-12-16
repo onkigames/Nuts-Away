@@ -34,12 +34,24 @@ MonoBehaviour:
   - level: 10
     multiplier: 1.1
   - level: 11
-    multiplier: 1.2
+    multiplier: 1.1
   - level: 12
-    multiplier: 1.15
+    multiplier: 1.05
   - level: 13
     multiplier: 0.9
   - level: 14
-    multiplier: 1.1
-  - level: 15
     multiplier: 1.15
+  - level: 15
+    multiplier: 1.2
+  - level: 16
+    multiplier: 1.1
+  - level: 17
+    multiplier: 1.05
+  - level: 18
+    multiplier: 1.05
+  - level: 19
+    multiplier: 1.1
+  - level: 20
+    multiplier: 0.95
+  - level: 25
+    multiplier: 1.05

@@ -82,6 +82,16 @@ public class NutsAwayGame : MonoBehaviour
     public event Action BoxesChanged;
 
     private NutBox[] _active = new NutBox[0];
+
+    /// <summary>A box is still on screen (e.g. the last one closing / flying away after the win).</summary>
+    public bool AnyBoxOnScreen
+    {
+        get
+        {
+            foreach (var b in _active) if (b != null) return true;
+            return false;
+        }
+    }
     private Bead[] _slotNuts = new Bead[0];
     private readonly List<ColorType> _pending = new List<ColorType>();
     private readonly HashSet<Bead> _landedSlotNuts = new HashSet<Bead>();
@@ -397,9 +407,20 @@ public class NutsAwayGame : MonoBehaviour
 
     // ------------------------------------------------------------ end of level
 
+    /// <summary>A box got full or started its exit flight: the level may be won now.</summary>
+    public void OnBoxProgress() => CheckEnd();
+
     private void CheckEnd()
     {
         if (CurrentState != State.Playing) return;
+
+        // Win as soon as the last box is full (its last nut has landed): closing and flying away play over the win.
+        if (rods.All(r => r.IsEmpty) && !_slotNuts.Any(n => n != null) &&
+            _active.All(b => b == null || b.IsLeaving || b.Landed >= NutBox.Capacity || (b.IsReady && !b.IsFull)))
+        {
+            SetState(State.Won, null);
+            return;
+        }
 
         bool slotsFull = _slotNuts.Length > 0 && _slotNuts.All(n => n != null);
         // Incoming boxes and nuts can free slots once their animations finish.

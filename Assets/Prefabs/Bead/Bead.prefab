@@ -61,7 +61,7 @@ MonoBehaviour:
   exitLaunch: 1.2
   exitHold: 0.0025
   exitHoldDistance: 0.25
-  flySpeed: 14
+  flySpeed: 19
   flyArc: 0.85
   landPunch: 0.045
   spinPerUnit: 100
@@ -71,7 +71,7 @@ MonoBehaviour:
   anticipation: 0.055
   anticipationTime: 0.06
   faceStart: 0.55
-  screwTime: 0.5
+  screwTime: 0.3
   enterSpeed: 9
   enterMinTime: 0.3
   enterMaxTime: 0.75
@@ -81,7 +81,7 @@ MonoBehaviour:
   hiddenParticle: {fileID: 6995878226242921967}
   rescueTrailPrefab: {fileID: 4472986254917586498, guid: 82f629c2356fe574ebdd3e5fcf00e6ab, type: 3}
   trailAbovePipe: 2
-  postScrewTime: 0.28
+  postScrewTime: 0.2
   postScrewTurns: 0.5
   slotNutRollZ: 30
   blockedRunSpeed: 9
