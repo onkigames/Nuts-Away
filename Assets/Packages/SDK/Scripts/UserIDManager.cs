@@ -26,7 +26,7 @@ namespace SDK
 		public static IEnumerator LoadId(Action onComplete)
 		{
 			string userId = Get();
-
+			Data.Init();
 			if (string.IsNullOrEmpty(userId))
 			{
 				userId = GenerateNewId();

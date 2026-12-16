@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using DG.Tweening;
 using TMPro;
@@ -91,6 +91,14 @@ public class NutsAwayUI : MonoBehaviour
     [SerializeField] private float introHold = 1.1f;
 
     public bool IsPaused { get; private set; }
+
+    /// <summary>Top bar pieces (restart, level bar, pause), e.g. for the level swipe.</summary>
+    public RectTransform[] TopBarItems => new[]
+    {
+        restartButton != null ? (RectTransform)restartButton.transform : null,
+        levelBar != null ? levelBar.rectTransform : null,
+        pauseButton != null ? (RectTransform)pauseButton.transform : null,
+    };
     public LevelDifficulty Difficulty { get; private set; }
 
     private Vector2 _levelTextBase;
@@ -122,6 +130,10 @@ public class NutsAwayUI : MonoBehaviour
         Hook(restartLevelButton, Restart);
         Hook(levelsButton, OpenLevels);
         Hook(syncButton, SyncLevels);
+        // level select / sync are developer tools: hidden in release (SDK Settings > Debug off)
+        bool dev = GameConfig.DevBuild || Debug.isDebugBuild;
+        if (levelsButton != null) levelsButton.gameObject.SetActive(dev);
+        if (syncButton != null) syncButton.gameObject.SetActive(dev);
         Hook(soundButton, () => { GameSettings.Sound = !GameSettings.Sound; RefreshToggles(); });
         Hook(musicButton, () => { GameSettings.Music = !GameSettings.Music; RefreshToggles(); });
         Hook(hapticsButton, () => { GameSettings.Haptics = !GameSettings.Haptics; RefreshToggles(); });
@@ -141,6 +153,7 @@ public class NutsAwayUI : MonoBehaviour
         float wait = 0f;
         bool restartEnabled = restartButton != null && restartButton.interactable;
         bool pauseEnabled = pauseButton != null && pauseButton.interactable;
+        if (levelText != null) levelText.text = "Level " + Mathf.Max(1, Data.Level);   // the saved level is already known
         try
         {
             while ((loader != null && loader.IsLoading) ||
@@ -152,13 +165,6 @@ public class NutsAwayUI : MonoBehaviour
                 {
                     if (restartButton != null) restartButton.interactable = false;
                     if (pauseButton != null) pauseButton.interactable = false;
-                    if (levelText != null)
-                    {
-                        // Animate only when the visible dots change; avoid a text allocation every frame.
-                        int dots = Mathf.FloorToInt(wait * 3f) % 4;
-                        string label = dots == 0 ? "Loading" : dots == 1 ? "Loading." : dots == 2 ? "Loading.." : "Loading...";
-                        if (levelText.text != label) levelText.text = label;
-                    }
                 }
                 wait += Time.unscaledDeltaTime;
                 yield return null;

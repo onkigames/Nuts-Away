@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -34,9 +34,9 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     [Tooltip("Degrees the nut turns per unit it travels along the pipe")]
     [SerializeField] private float spinPerUnit = 100f;
     [Tooltip("Degrees per unit while unscrewing off / screwing onto the pipe (used instead of Spin Per Unit)")]
-    [SerializeField] private float screwSpinPerUnit = 600f;
+    [SerializeField] private float screwSpinPerUnit = 240f;
     [Tooltip("Max turning speed in degrees per second, so long pipes don't blur")]
-    [SerializeField] private float maxSpinSpeed = 1500f;
+    [SerializeField] private float maxSpinSpeed = 600f;
     [Tooltip("How long the spin keeps going after the nut pops off the pipe (seconds)")]
     [SerializeField] private float flightSpinCarry = 0.22f;
     [Tooltip("Small pull back before it starts unscrewing")]
@@ -103,7 +103,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     private float _pipeTubeRadius;   // world radius of the pipe the nut came from, at board scale 1
     [Tooltip("Time to screw down a slot post after reaching its tip")]
     [SerializeField] private float postScrewTime = 0.28f;
-    [SerializeField] private float postScrewTurns = 1.5f;
+    [SerializeField] private float postScrewTurns = 0.5f;
     [Tooltip("Local Z rotation (degrees) of a nut sitting on a temporary slot post")]
     [SerializeField] private float slotNutRollZ = 30f;
 
@@ -224,6 +224,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         transform.DOKill();
         transform.localScale = _baseScale;
         StartRescueTrail();
+        NutsAwayHaptics.Play(NutsAwayHaptics.Type.NutClick);
 
         float from = Distance;
         float end = dir > 0 ? parentRod.Length + exitOvershoot : -exitOvershoot;
@@ -575,6 +576,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     private void WrongTapFx(int dir, Vector3? hitPosition = null)
     {
         NutsAwaySfx.Play(NutsAwaySfx.Sfx.Wrong);
+        NutsAwayHaptics.Play(NutsAwayHaptics.Type.Wrong);
         // Follow the pipe tangent without inheriting the nut's screw spin.
         parentRod.Evaluate(Distance, out var position, out var pipeRotation);
         Vector3 direction = pipeRotation * Vector3.forward * dir;

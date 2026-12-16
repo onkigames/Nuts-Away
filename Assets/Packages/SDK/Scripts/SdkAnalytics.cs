@@ -25,9 +25,9 @@ namespace SDK
 		private int _pauseCount;
 
 		/// used for level_version, which should have level's version date or first release date
-		private static string _firstReleaseDate = "0.0";
+		private static string _firstReleaseDate = "1.0";
 
-		public const string LevelCatalogVersion = "0";
+		public const string LevelCatalogVersion = "1";
 
 		/// shown level number (endless keeps counting)
 		public static int CurrentLevel => LevelOverride > 0 ? LevelOverride : global::Data.Level;
@@ -77,7 +77,7 @@ namespace SDK
 			if (_prevHeartbeatTime >= HeartbeatInterval)
 			{
 				_prevHeartbeatTime = 0f;
-				// Heartbeat();
+				if (FirebaseManager.IsInitialized) Heartbeat();
 			}
 		}
 

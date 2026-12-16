@@ -72,7 +72,7 @@ public class NutsAwaySfx : MonoBehaviour
         // WAVs with the MP3 start silence / decoder delay cut off (Assets/Resources/Sfx)
         _out = Load("NutsOut");
         _in = Load("NutsIn");
-        _complete = Load("NutsComplete");
+        _complete = Load("Complete");
         _win = Load("Win");
         _click = Load("UIClick");
         _lose = Load("Lose");

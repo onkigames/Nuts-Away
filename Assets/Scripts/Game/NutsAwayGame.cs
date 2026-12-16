@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using DG.Tweening;
+using NaughtyAttributes;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -101,7 +102,9 @@ public class NutsAwayGame : MonoBehaviour
     {
         if (Instance == this) Instance = null;
     }
-
+    [ShowNativeProperty]
+    public int MissionProgress => AnalyticsEventsManager.MissionProgress();
+   
     private void Start()
     {
         if (_begun) return;   // a level loader already started a level
@@ -288,6 +291,9 @@ public class NutsAwayGame : MonoBehaviour
         CheckEnd();
     }
 
+    /// <summary>True when a ready, not full box of this colour is waiting (tutorial hint).</summary>
+    public bool HasBoxFor(ColorType color) => FindBoxFor(color) != null;
+
     private NutBox FindBoxFor(ColorType color)
     {
         foreach (var b in _active)
@@ -411,9 +417,18 @@ public class NutsAwayGame : MonoBehaviour
         CurrentState = state;
         LoseReason = reason;
         Debug.Log("[NutsAway] " + state + (reason != null ? " (" + reason + ")" : ""), this);
-        StateChanged?.Invoke(state);
-        if (state == State.Won) { NutsAwaySfx.Play(NutsAwaySfx.Sfx.Win); onWin.FireAction(); }
-        else if (state == State.Lost) onLose.FireAction();
+        StateChanged?.Invoke(state);   // analytics read the level that was played
+        if (state == State.Won)
+        {
+            if (NutsAwayLevelLoader.Instance != null) NutsAwayLevelLoader.Instance.CompleteLevel();
+            NutsAwayHaptics.Play(NutsAwayHaptics.Type.Win);
+            onWin.FireAction();
+        }
+        else if (state == State.Lost)
+        {
+            NutsAwayHaptics.Play(NutsAwayHaptics.Type.Lose);
+            onLose.FireAction();
+        }
     }
 
     // ------------------------------------------------------------ revive

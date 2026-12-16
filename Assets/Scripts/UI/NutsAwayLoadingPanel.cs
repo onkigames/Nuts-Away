@@ -1,4 +1,4 @@
-using DG.Tweening;
+﻿using DG.Tweening;
 using TMPro;
 using UnityEngine;
 
@@ -22,16 +22,27 @@ public class NutsAwayLoadingPanel : MonoBehaviour
     private Tween _fade;
     private string _baseText = "Loading";
     private int _dots = -1;
+    private Vector3 _baseScale = Vector3.one;
 
     private void Awake()
     {
         if (group == null) group = GetComponent<CanvasGroup>();
+        if (label != null) _baseScale = label.transform.localScale == Vector3.zero ? Vector3.one : label.transform.localScale;
         if (label != null) _baseText = label.text.TrimEnd('.');
+        if (NutsAwayLevelSwipe.Busy) { _firstDone = true; SetVisible(false, true); return; }   // level swipe: no loading screen
         SetVisible(true, true);
+    }
+
+    private void LateUpdate()
+    {
+        // tablets: the background covers the screen either way; only the text keeps its phone size
+        // (same as the Init scene's loading screen)
+        if (label != null) label.transform.localScale = _baseScale * NutsAwayCanvasFit.EditorLookScale(label.transform);
     }
 
     private void Update()
     {
+        if (NutsAwayLevelSwipe.Busy) { if (_visible) SetVisible(false, true); return; }
         var loader = NutsAwayLevelLoader.Instance;
         bool busy = loader == null || loader.IsLoading || loader.CurrentLevel == null || (!_firstDone && loader.IsSyncingLevels);
         if (!_firstDone && Time.realtimeSinceStartup > maxWait) busy = false;

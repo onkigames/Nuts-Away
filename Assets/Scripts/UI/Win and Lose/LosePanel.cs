@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
@@ -58,6 +58,8 @@ public class LosePanel : BaseUIPanel
     private void Awake()
     {
         AutoBind();
+        RememberBaseScales();
+        AnchorCloseTopRight();
         if (restartButton != null) restartButton.onClick.AddListener(Restart);
         if (playOnButton != null) playOnButton.onClick.AddListener(PlayOn);
         if (closeButton != null) closeButton.onClick.AddListener(CloseClicked);
@@ -138,6 +140,7 @@ public class LosePanel : BaseUIPanel
     private void ShowStage(bool failed, bool withDim)
     {
         NutsAwaySfx.Play(NutsAwaySfx.Sfx.Lose);
+        AnalyticsEventsManager.OnLosePanelShown(offer: !failed);   // level_failstate / level_fail as the panel shows
         _failed = failed;
         _anim?.Kill();
         if (reviveView != null) reviveView.gameObject.SetActive(!failed);
@@ -204,7 +207,7 @@ public class LosePanel : BaseUIPanel
     }
 
     /// <summary>Bouncy Breaker panel pop: 0 -> 1.02 -> 0.98 -> 1 in 0.5 s.</summary>
-    private static Sequence Pop(Transform target) => Pop(target, Vector3.one);
+    private Sequence Pop(Transform target) => Pop(target, BaseScale(target));
 
     private static Sequence Pop(Transform target, Vector3 scale)
     {
@@ -218,6 +221,47 @@ public class LosePanel : BaseUIPanel
     {
         if (coinText != null) coinText.text = Data.Coins.ToString();
         if (priceText != null) priceText.text = revivePrice.ToString();
+    }
+
+    // ------------------------------------------------------------------ layout (any screen aspect)
+
+    private readonly Dictionary<Transform, Vector3> _baseScale = new Dictionary<Transform, Vector3>();
+
+    /// <summary>Scales set in the editor (e.g. Close at 0.73) are what the pop animates to, not 1.</summary>
+    private void RememberBaseScales()
+    {
+        var items = new Transform[]
+        {
+            reviveTitle, failedTitle, reviveArt, heart, coinBar,
+            closeButton != null ? closeButton.transform : null,
+            playOnButton != null ? playOnButton.transform : null,
+            restartButton != null ? restartButton.transform : null,
+        };
+        foreach (var t in items)
+            if (t != null && !_baseScale.ContainsKey(t))
+                _baseScale[t] = t.localScale == Vector3.zero ? Vector3.one : t.localScale;
+        if (reviveTitle != null) _baseScale[reviveTitle] = Vector3.one;   // "Out Of Space!" always at full size
+    }
+
+    private Vector3 BaseScale(Transform t) => t != null && _baseScale.TryGetValue(t, out var s) ? s : Vector3.one;
+
+    /// <summary>
+    /// Close was anchored to the top centre with an x offset, so on wide screens (iPad) it ended up mid-screen.
+    /// Re-anchor it to the top-right corner, keeping the same spot on the reference phone.
+    /// </summary>
+    private void AnchorCloseTopRight()
+    {
+        if (closeButton == null) return;
+        var rt = (RectTransform)closeButton.transform;
+        if (rt.anchorMin.x > 0.99f && rt.anchorMax.x > 0.99f) return;   // already right-anchored
+        var scaler = GetComponentInParent<CanvasScaler>();
+        float refW = scaler != null ? scaler.referenceResolution.x : 1125f;
+        // x measured from the right edge on the reference layout
+        float fromCenter = rt.anchoredPosition.x + (rt.anchorMin.x - 0.5f) * refW;
+        float x = fromCenter - refW * 0.5f;
+        rt.anchorMin = new Vector2(1f, rt.anchorMin.y);
+        rt.anchorMax = new Vector2(1f, rt.anchorMax.y);
+        rt.anchoredPosition = new Vector2(x, rt.anchoredPosition.y);
     }
 
     // ------------------------------------------------------------------ buttons

@@ -1,7 +1,9 @@
+﻿using System;
 using SDK;
 using SDK.Firebase;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 /// <summary>
 /// Turns the Nuts Away level flow into mission events (level_start / win / failstate / playon / fail).
@@ -18,6 +20,7 @@ public static class AnalyticsEventsManager
 	private static int _level;
 	private static int _reviveCount;
 	private static int _totalBoxes;
+	public static int _collectedBoxes;
 	private static float _activeSeconds;   // gameplay time only: no pause, lose screen or loading
 	private static string _loseReason;
 
@@ -72,6 +75,7 @@ public static class AnalyticsEventsManager
 		_softFailed = false;
 		_loseReason = null;
 		_activeSeconds = 0f;
+		_collectedBoxes = 0;
 		_totalBoxes = level != null && level.queue != null ? level.queue.Length : 0;
 		SdkAnalytics.ActualLevel = level != null ? level.id : _level;
 		_missionStarted = false;
@@ -90,9 +94,8 @@ public static class AnalyticsEventsManager
 				break;
 
 			case NutsAwayGame.State.Lost:
+				// the events go out when the Lose panel shows (OnLosePanelShown)
 				_loseReason = _game != null ? _game.LoseReason : null;
-				if (_game != null && _game.CanRevive) OnSoftFail(Trigger(_loseReason));
-				else OnMissionFailed(Trigger(_loseReason));
 				break;
 
 			case NutsAwayGame.State.Playing:
@@ -121,28 +124,41 @@ public static class AnalyticsEventsManager
 		PlayerPrefs.SetInt(AttemptKeyPrefix + _level, attempt);
 		PlayerPrefs.Save();
 
-//		GameAnalytics.MissionStart(
-//			missionAttempt: attempt,
-//			trigger: attempt > 1 ? "replay" : "next_level");
+		GameAnalytics.MissionStart(missionAttempt: attempt, trigger: attempt > 1 ? "replay" : "next_level");
 	}
 
 	public static void OnMissionComplete()
 	{
 		if (_missionEnded) return;
 		_missionEnded = true;
-
-//		GameAnalytics.MissionComplete(Attempt, "win", _reviveCount, Duration(), 0, MissionProgress());
+		GameAnalytics.MissionComplete(Attempt, "win", _reviveCount, Duration(), 0, MissionProgress());
 	}
 
 	public static void OnSoftFail(string failReason)
 	{
 		_softFailed = true;
-//		GameAnalytics.MissionSoftFail(Attempt, failReason, _reviveCount, Duration(), 0, MissionProgress());
+		GameAnalytics.MissionSoftFail(Attempt, failReason, _reviveCount, Duration(), 0, MissionProgress());
+	}
+
+	/// Lose panel opened a stage. Offer ("Out Of Space!") -> level_failstate.
+	/// Failed view (no offer, or the offer was turned down) -> level_fail, right away
+	/// (not when Try Again reloads), so quitting on the Failed screen still reports the real reason.
+	public static void OnLosePanelShown(bool offer)
+	{
+		if (!_missionStarted || _missionEnded) return;
+		if (_game != null && !string.IsNullOrEmpty(_game.LoseReason)) _loseReason = _game.LoseReason;
+		if (offer)
+		{
+			if (!_softFailed) OnSoftFail(Trigger(_loseReason));
+			return;
+		}
+		_softFailed = false;
+		OnMissionFailed(Trigger(_loseReason));
 	}
 
 	public static void OnRevive(string reviveOption)
 	{
-//		GameAnalytics.MissionRevive(Attempt, reviveOption, _reviveCount, Duration(), 0, MissionProgress());
+		GameAnalytics.MissionRevive(Attempt, reviveOption, _reviveCount, Duration(), 0, MissionProgress());
 	}
 
 	public static void OnMissionFailed(string failReason)
@@ -150,7 +166,7 @@ public static class AnalyticsEventsManager
 		if (_missionEnded) return;
 		_missionEnded = true;
 
-//		GameAnalytics.MissionFail(Attempt, failReason, _reviveCount, Duration(), 0, MissionProgress());
+		GameAnalytics.MissionFail(Attempt, failReason, _reviveCount, Duration(), 0, MissionProgress());
 	}
 
 	public static void OnMissionAbandoned()
@@ -158,7 +174,7 @@ public static class AnalyticsEventsManager
 		if (_missionEnded) return;
 		_missionEnded = true;
 
-//		GameAnalytics.MissionFail(Attempt, "restart", _reviveCount, Duration(), 0, MissionProgress());
+		GameAnalytics.MissionFail(Attempt, "restart", _reviveCount, Duration(), 0, MissionProgress());
 	}
 
 	// ------------------------------------------------------------------ helpers
@@ -196,12 +212,9 @@ public static class AnalyticsEventsManager
 	{
 		private void Update() => Tick(Time.unscaledDeltaTime);
 	}
-
-	/// 0-100: share of the level's boxes already completed (or on the board).
-	private static int MissionProgress()
+	public static int MissionProgress()
 	{
 		if (_game == null || _totalBoxes <= 0) return 0;
-		int left = _game.UpcomingBoxes != null ? _game.UpcomingBoxes.Count : 0;
-		return Mathf.Clamp(Mathf.RoundToInt(100f * (_totalBoxes - left) / _totalBoxes), 0, 100);
+		return Math.Clamp(Mathf.RoundToInt(100f * ((float)_collectedBoxes / _totalBoxes)),0,100);
 	}
 }

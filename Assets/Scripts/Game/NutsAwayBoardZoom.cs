@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -8,7 +8,7 @@ using UnityEngine.UI;
 public class NutsAwayBoardZoom : MonoBehaviour
 {
     [SerializeField, Range(0.5f, 1f)] private float minZoom = 0.7f;
-    [SerializeField, Range(1f, 3f)] private float maxZoom = 2f;
+    [SerializeField, Range(1f, 3f)] private float maxZoom = 5f;
     [SerializeField] private float wheelSensitivity = 0.12f;
     [Tooltip("Zoom response time in seconds. Smaller values follow the fingers more closely.")]
     [SerializeField, Min(0.01f)] private float zoomSmoothTime = 0.065f;
@@ -427,7 +427,7 @@ public class NutsAwayBoardZoom : MonoBehaviour
     private float ClampZoom(float zoom)
     {
         Vector3 up = _camera.transform.up;
-        float bottom = Vector3.Dot(OnBoardPlane(new Vector2(Screen.width * 0.5f, Screen.height * 0.035f)), up);
+        float bottom = Vector3.Dot(OnBoardPlane(new Vector2(Screen.width * 0.5f, Screen.height * BottomViewport)), up);
         float top = Vector3.Dot(OnBoardPlane(new Vector2(Screen.width * 0.5f,
             Screen.height * NutsAwayBoardMask.TopViewport)), up);
         float halfHeight = Vector3.Dot(_bounds.extents, new Vector3(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z)));
@@ -452,7 +452,7 @@ public class NutsAwayBoardZoom : MonoBehaviour
     {
         if (!_ready || IsBoardMoving()) return;
         Vector3 up = _camera.transform.up;
-        float bottom = Vector3.Dot(OnBoardPlane(new Vector2(Screen.width * 0.5f, Screen.height * 0.035f)), up);
+        float bottom = Vector3.Dot(OnBoardPlane(new Vector2(Screen.width * 0.5f, Screen.height * BottomViewport)), up);
         float top = Vector3.Dot(OnBoardPlane(new Vector2(Screen.width * 0.5f,
             Screen.height * NutsAwayBoardMask.TopViewport)), up);
         float halfHeight = Vector3.Dot(_bounds.extents, new Vector3(Mathf.Abs(up.x), Mathf.Abs(up.y), Mathf.Abs(up.z)));
@@ -482,6 +482,11 @@ public class NutsAwayBoardZoom : MonoBehaviour
     }
 
     private Vector2 ScreenCenter => new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+
+    /// <summary>Lowest usable screen height for the board: just above the home indicator / safe area.</summary>
+    private static float BottomViewport =>
+        Mathf.Max(0.01f, Screen.height > 0 ? Screen.safeArea.yMin / Screen.height + 0.005f : 0.01f);
+
 
     private void RefreshNuts(float ratio)
     {

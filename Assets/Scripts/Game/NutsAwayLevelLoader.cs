@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using SpiralScrews;
 using Unity.Mathematics;
@@ -194,12 +194,28 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
     }
     
 
+    /// <summary>True once the level shown now was won and the saved level already moved on.</summary>
+    public bool LevelCompleted { get; private set; }
+
+    /// <summary>
+    /// Called the moment the level is won (before the Win panel): the next level is saved right away,
+    /// so closing the game on the Win screen doesn't replay the same level.
+    /// </summary>
+    public void CompleteLevel()
+    {
+        if (LevelCompleted) return;
+        LevelCompleted = true;
+        Data.Level++;
+        Data.Save();
+        PlayerPrefs.Save();
+    }
+
     public void Next()
     {
-        Data.Level++;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-      //  Load(levelIndex);
+        if (!LevelCompleted) Data.Level++;   // already saved on win
         Data.Save();
+        PlayerPrefs.Save();
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
     public void Previous()

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using DG.Tweening;
 using Unity.Mathematics;
@@ -543,6 +543,8 @@ public class RodGenerator : MonoBehaviour
     {
         if (NutsAwayLevelLoader.Instance != null && NutsAwayLevelLoader.Instance.IsLoading) return;
         if (bead.IsExiting || IsIntroPlaying) return;
+        if (!NutsAwayTutorial.AllowsTap(bead)) return;   // level 1: only the highlighted nut
+        NutsAwayTutorial.NotifyTap(bead);
         if (NutsAwayGame.Instance != null) { NutsAwayGame.Instance.TryRescue(this, bead); return; }
 
         // no game manager in the scene: just let removable nuts fly away

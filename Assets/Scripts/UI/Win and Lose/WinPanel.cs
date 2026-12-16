@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using DG.Tweening;
 using TMPro;
@@ -27,6 +27,8 @@ public class WinPanel : BaseUIPanel
     [SerializeField] private Image amountImage;
     [SerializeField] private TMP_Text nextLabel;
     [SerializeField] private RectTransform coinTarget;
+    [SerializeField] private RectTransform coinBar;
+    [SerializeField] private TMP_Text coinText;
 
     [Header("Rewards (Regular / Hard / Super Hard)")]
     [SerializeField] private int[] rewards = { 15, 30, 75 };
@@ -38,6 +40,9 @@ public class WinPanel : BaseUIPanel
     [SerializeField] private float openDelay = 0.9f;
     [SerializeField] private float dimAlpha = 0.99f;
     [SerializeField] private float panelDelay = 0.35f;
+    [SerializeField] private int firstWinScreenLevel = 4;   // wins of levels below this skip the panel
+    [SerializeField] private float swipeDelay = 0.1f;       // those levels: wait before the swipe to the next level
+    [SerializeField] private float winSfxLead = 0.15f;
     [SerializeField] private float titleDelay = 0.6f;
     [SerializeField] private float rewardShrinkDuration = 0.24f;
     [Tooltip("Coins fly from the reward to the level bar when claiming (off for now)")]
@@ -47,6 +52,7 @@ public class WinPanel : BaseUIPanel
     [SerializeField] private float leaveDelay = 0.2f;
 
     private bool _opened, _claimed, _rewardPending;
+    private Vector3 _coinBarScale = Vector3.one;
     private int _reward;
     private Sequence _intro, _idle;
     private CanvasGroup _panelGroup;
@@ -55,6 +61,9 @@ public class WinPanel : BaseUIPanel
     private void Awake()
     {
         AutoBind();
+        if (coinBar == null) CopyLoseCoinBar();
+        if (coinBar != null && coinBar.localScale != Vector3.zero) _coinBarScale = coinBar.localScale;
+        if (coinBar != null) coinTarget = (Find(coinBar, "Coin") as RectTransform) ?? coinBar;   // coins fly to the bar's coin
         if (nextButton != null) nextButton.onClick.AddListener(Claim);
         if (doubleButton != null) doubleButton.onClick.AddListener(DoubleClaim);
         if (doubleButton != null && !GameConfig.DoubleRewardEnabled)
@@ -100,10 +109,12 @@ public class WinPanel : BaseUIPanel
         if (dim == null) { var t = Find(root, "Dim"); if (t != null) dim = t.GetComponent<Image>(); }
         if (titleAnimator == null) { var t = Find(root, "Title"); if (t != null) titleAnimator = t.GetComponentInChildren<Animator>(true); }
         if (coinSource == null) coinSource = Find(root, "Reward") as RectTransform;
-        if (amountImage == null) { var t = Find(root, "Amount"); if (t != null) amountImage = t.GetComponent<Image>(); }
+        if (amountImage == null) { var t = Find(coinSource != null ? coinSource : root, "Amount"); if (t != null) amountImage = t.GetComponent<Image>(); }
         if (nextButton == null) { var t = Find(root, "Next"); if (t != null) nextButton = t.GetComponent<Button>(); }
         if (doubleButton == null) { var t = Find(root, "DoubleReward"); if (t != null) doubleButton = t.GetComponent<Button>(); }
         if (nextLabel == null && nextButton != null) nextLabel = nextButton.GetComponentInChildren<TMP_Text>(true);
+        if (coinBar == null) coinBar = root.Find("Coin Bar") as RectTransform;
+        if (coinText == null && coinBar != null) { var t = Find(coinBar, "Amount"); if (t != null) coinText = t.GetComponent<TMP_Text>(); }
         if (coinTarget == null)
         {
             var canvas = root.GetComponentInParent<Canvas>();
@@ -114,6 +125,29 @@ public class WinPanel : BaseUIPanel
             var img = coinSource.GetComponent<Image>();
             if (img != null) coinSprite = img.sprite;
         }
+    }
+
+    /// <summary>
+    /// No Coin Bar built in the scene yet (Nuts Away / UI: Win Coin Bar): copy the Lose panel's one,
+    /// same place, without its debug "+".
+    /// </summary>
+    private void CopyLoseCoinBar()
+    {
+        var root = MainGroup != null ? MainGroup.transform : transform;
+        RectTransform source = null;
+        foreach (var go in gameObject.scene.GetRootGameObjects())
+            foreach (var t in go.GetComponentsInChildren<RectTransform>(true))
+                if (source == null && t.name == "Coin Bar" && !t.IsChildOf(root)) source = t;
+        if (source == null) return;
+        var copy = Instantiate(source.gameObject, root, false);
+        copy.name = "Coin Bar";
+        coinBar = (RectTransform)copy.transform;
+        coinBar.localScale = source.localScale == Vector3.zero ? Vector3.one : source.localScale;
+        coinBar.SetAsLastSibling();
+        var plus = Find(coinBar, "Plus");
+        if (plus != null) Destroy(plus.gameObject);
+        var amount = Find(coinBar, "Amount");
+        if (amount != null) coinText = amount.GetComponent<TMP_Text>();
     }
 
     private static Transform Find(Transform root, string name)
@@ -136,10 +170,29 @@ public class WinPanel : BaseUIPanel
 
     public override void Open()
     {
+#if UNITY_EDITOR
+        // Inspector "Open" button while the panel is already up: play the intro (and its sound) again
+        if (_opened && Application.isPlaying && !_claimed) { PlayIntro(); return; }
+#endif
         if (_opened) return;
         _opened = true;
         _reward = RewardFor(CurrentDifficulty());
+        if (CompletedLevel() < firstWinScreenLevel)
+        {
+            // Bouncy Breaker style: early levels have no Win panel, the reward goes in silently and the next level loads
+            _claimed = true;
+            Data.AddCoins(_reward);
+            DOVirtual.DelayedCall(Mathf.Max(0f, swipeDelay), NutsAwayLevelSwipe.PlayNext, true).SetTarget(this).SetLink(gameObject);
+            return;
+        }
         DOVirtual.DelayedCall(Mathf.Max(0f, openDelay), Present, true).SetTarget(this).SetLink(gameObject);
+    }
+
+    /// <summary>The level that was just won (the saved level already moved on when it was won).</summary>
+    private static int CompletedLevel()
+    {
+        var loader = NutsAwayLevelLoader.Instance;
+        return loader != null && loader.LevelCompleted ? Data.Level - 1 : Data.Level;
     }
 
     private void Present()
@@ -170,7 +223,10 @@ public class WinPanel : BaseUIPanel
             var s = rewardSprites[Mathf.Clamp(i, 0, rewardSprites.Length - 1)];
             if (s != null) amountImage.sprite = s;
         }
-        if (nextLabel != null) nextLabel.text = "Level " + (Data.Level + 1);
+        var loader = NutsAwayLevelLoader.Instance;
+        bool saved = loader != null && loader.LevelCompleted;   // the level already moved on when the level was won
+        if (nextLabel != null) nextLabel.text = "Level " + (saved ? Data.Level : Data.Level + 1);
+        if (coinText != null && !_claimed) coinText.text = Data.Coins.ToString();
         bool interactable = !_claimed && !_rewardPending;
         if (nextButton != null) nextButton.interactable = interactable;
         if (doubleButton != null) doubleButton.interactable = interactable;
@@ -202,13 +258,16 @@ public class WinPanel : BaseUIPanel
             titleAnimator.Update(0f);
         }
         if (coinSource != null) coinSource.localScale = Vector3.one;
+        if (coinBar != null) coinBar.localScale = Vector3.zero;
 
         _intro = DOTween.Sequence().SetUpdate(true).SetTarget(this).SetLink(gameObject);
         if (dim != null) _intro.Insert(0.08f, dim.DOFade(dimAlpha, 0.25f).SetEase(Ease.Linear));
         float t = Mathf.Max(0f, panelDelay);
-        if (panel != null) _intro.Insert(t, Pop(panel));   // "Open" trigger in BB: 0 -> 1.02 -> 0.98 -> 1 in 0.5 s
+        if (panel != null) _intro.Insert(t, Pop(panel));
+        _intro.InsertCallback(Mathf.Max(0f, t - winSfxLead), () => NutsAwaySfx.Play(NutsAwaySfx.Sfx.Win));   // a touch before the panel pops in
         for (int i = 0; i < buttons.Count; i++)
             _intro.Insert(t + 0.25f + i * 0.12f, Pop(buttons[i]));
+        if (coinBar != null) _intro.Insert(t + 0.25f, Pop(coinBar, _coinBarScale));
         _intro.InsertCallback(t + 0.5f, () => { if (_panelGroup != null) _panelGroup.interactable = true; });
         _intro.InsertCallback(t + titleDelay, () =>
         {
@@ -220,12 +279,14 @@ public class WinPanel : BaseUIPanel
         _intro.InsertCallback(t + 0.5f, StartIdle);
     }
 
-    private static Sequence Pop(Transform target)
+    private static Sequence Pop(Transform target) => Pop(target, Vector3.one);
+
+    private static Sequence Pop(Transform target, Vector3 scale)
     {
         return DOTween.Sequence()
-            .Append(target.DOScale(1.02f, 0.25f).SetEase(Ease.OutQuad))
-            .Append(target.DOScale(0.98f, 0.1167f).SetEase(Ease.InOutSine))
-            .Append(target.DOScale(1f, 0.1333f).SetEase(Ease.InOutSine));
+            .Append(target.DOScale(scale * 1.02f, 0.25f).SetEase(Ease.OutQuad))
+            .Append(target.DOScale(scale * 0.98f, 0.1167f).SetEase(Ease.InOutSine))
+            .Append(target.DOScale(scale, 0.1333f).SetEase(Ease.InOutSine));
     }
 
     /// <summary>Reward pulse (Bouncy Breaker UIIdleLoops: 1.04, 0.9 s yoyo).</summary>
@@ -267,12 +328,27 @@ public class WinPanel : BaseUIPanel
     {
         if (_claimed) return;
         _claimed = true;
+        int before = Data.Coins;
         Data.AddCoins(_reward * multiplier);
+        int after = Data.Coins;
         RefreshOffers();
         _idle?.Kill();
 
         var seq = DOTween.Sequence().SetUpdate(true).SetTarget(this).SetLink(gameObject);
-        if (flyCoinsOnClaim) seq.Insert(0f, FlyCoins(multiplier));   // off for now
+        bool fly = flyCoinsOnClaim;   // off for now: the coin bar just counts up
+        if (fly) seq.Insert(0f, FlyCoins(multiplier));
+        if (coinText != null)
+        {
+            // count up while the coins land
+            float start = fly ? 0.24f + flyDuration : 0f;
+            float length = fly ? Mathf.Max(0.3f, Mathf.Max(1, flyCoins * multiplier) * 0.035f) : 0.3f;
+            seq.Insert(start, DOVirtual.Int(before, after, length, v => { if (coinText != null) coinText.text = v.ToString(); }).SetEase(Ease.OutQuad));
+            if (coinBar != null) seq.InsertCallback(start + length, () =>
+            {
+                coinBar.DOKill(true);
+                coinBar.DOPunchScale(_coinBarScale * 0.1f, 0.25f, 6, 0.6f).SetUpdate(true);
+            });
+        }
         seq.AppendInterval(Mathf.Max(0.01f, leaveDelay));
         seq.OnComplete(Leave);
     }

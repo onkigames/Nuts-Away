@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using DG.Tweening;
 using UnityEngine;
 
@@ -34,6 +34,7 @@ public class NutBox : MonoBehaviour
     [SerializeField] private float lidFallTime = 0.38f;
     [Tooltip("Pause after the lid closes, before the box leaves")]
     [SerializeField] private float closedHold = 0.18f;
+    [SerializeField] private float completeSfxLead = 0.08f;
     [SerializeField] private float leaveTime = 0.42f;
     [Tooltip("Crouch before flying up (x box height)")]
     [SerializeField] private float leaveDip = 0.06f;
@@ -187,7 +188,7 @@ public class NutBox : MonoBehaviour
         var seq = DOTween.Sequence();
         seq.AppendInterval(Mathf.Max(0f, wait) + 0.04f);
         seq.AppendCallback(() => _hit?.Complete());
-        
+        AnalyticsEventsManager._collectedBoxes++;
         completeParticle.Play();
         // 1) the lid falls from above the screen (world y), then presses down onto the opening
         if (lid != null)
@@ -210,10 +211,12 @@ public class NutBox : MonoBehaviour
             seq.Append(DOVirtual.Float(0f, 1f, 0.07f, t => lid.localPosition = Vector3.Lerp(hoverLocal, closedLocal, t))
                 .SetEase(Ease.Linear));
         }
-        // 2) slam: sound + squash of the whole box (lid included)
+        // 2) slam: sound (a touch before the lid lands, so it feels in sync) + squash of the whole box
+        float slamTime = seq.Duration(false);
+        seq.InsertCallback(Mathf.Max(0f, slamTime - completeSfxLead), () => NutsAwaySfx.Play(NutsAwaySfx.Sfx.BoxComplete));
         seq.AppendCallback(() =>
         {
-            NutsAwaySfx.Play(NutsAwaySfx.Sfx.BoxComplete);
+            NutsAwayHaptics.Play(NutsAwayHaptics.Type.BoxComplete);   // as the lid slams
             _hit?.Kill();
             transform.localScale = _baseScale;
             _hit = PunchFromCenter(new Vector3(0.16f, -0.14f, 0.16f), 0.3f, 6, 0.55f).SetLink(gameObject);

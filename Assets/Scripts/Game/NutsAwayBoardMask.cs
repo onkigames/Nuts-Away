@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>Defines the space below the slots for zoom and drag. Does not clip geometry.</summary>
@@ -54,7 +54,7 @@ public class NutsAwayBoardMask : MonoBehaviour
             {
                 var point = bounds.center + Vector3.Scale(bounds.extents,
                     new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1));
-                float y = _camera.WorldToViewportPoint(point).y - 0.025f;
+                float y = _camera.WorldToViewportPoint(point).y - 0.008f;   // right under the slots
                 top = found ? Mathf.Min(top, y) : y;
                 found = true;
             }

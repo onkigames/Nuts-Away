@@ -184,7 +184,7 @@ Material:
     - _OutlinePixelSizeType: 0
     - _OutlineTextureLOD: 5
     - _OutlineTextureType: 0
-    - _OutlineWidth: 0.35
+    - _OutlineWidth: 0.2
     - _Parallax: 0.02
     - _QueueOffset: 0
     - _RampBands: 4
@@ -192,7 +192,7 @@ Material:
     - _RampOffset: 0
     - _RampScale: 1
     - _RampSmoothing: 0.884
-    - _RampThreshold: 0.873
+    - _RampThreshold: 0.8
     - _RampType: 0
     - _ReceiveShadows: 1
     - _ReceiveShadowsOff: 1
@@ -207,7 +207,7 @@ Material:
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
     - _SpecularMapType: 0
-    - _SpecularRoughness: 0.2
+    - _SpecularRoughness: 0.4
     - _SpecularToonSize: 0.25
     - _SpecularToonSmoothness: 0.05
     - _SpecularType: 0
@@ -234,7 +234,7 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.9529412, g: 0.59607846, b: 0.9529412, a: 1}
+    - _BaseColor: {r: 1, g: 0.39999998, b: 0.7212904, a: 1}
     - _CircleLightAxis: {r: -0.2698709, g: 0.54171807, b: 0.7960599, a: 0}
     - _CircleLightColor: {r: 1, g: 0.9, b: 0.6, a: 1}
     - _CircleLightDirection: {r: 0.2702886, g: -0.75087684, b: 0.6026012, a: 0}
@@ -248,8 +248,8 @@ Material:
     - _OutlineColor: {r: 0.3962264, g: 0.06915272, b: 0.33387265, a: 1}
     - _ReflectionColor: {r: 1, g: 1, b: 1, a: 1}
     - _RimColor: {r: 0.103773594, g: 0.103773594, b: 0.103773594, a: 0.5}
-    - _SColor: {r: 0.9433962, g: 0.22694907, b: 0.9433963, a: 1}
+    - _SColor: {r: 0.98039216, g: 0.5411765, b: 0.7764706, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
-    - _SpecularColor: {r: 0.05, g: 0.05, b: 0.05, a: 1}
+    - _SpecularColor: {r: 0.09, g: 0.09, b: 0.09, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

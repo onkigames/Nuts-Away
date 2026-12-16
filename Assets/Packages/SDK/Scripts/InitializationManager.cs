@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 #if ONKI_SDK
 using AdjustSdk;
@@ -34,11 +34,12 @@ namespace SDK
 		[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
 		private static void BootstrapGameplayEntry()
 		{
-			// No init scene: start the SDKs from whatever scene opens first.
-			if (Instance != null || SDKSettings.Load() == null)
+			// The Init scene already has its InitializationManager. This is only for pressing Play
+			// in another scene (e.g. the game scene) in the editor: start the SDKs from there.
+			if (Instance != null) return;
+			if (SDKSettings.Load() == null)
 			{
-				if (SDKSettings.Instance == null)
-					Debug.LogError("[SDK] Resources/SDKSettings.asset is missing, SDKs are not started");
+				Debug.LogError("[SDK] Resources/SDKSettings.asset is missing, SDKs are not started");
 				return;
 			}
 			if (FirebaseManager.Instance == null)
@@ -78,7 +79,7 @@ namespace SDK
 			FirebaseProperties.SetScene(IsInInitScene ? "loading" : "gameplay");
 
 #if ONKI_SDK
-			// StartCoroutine(SplashEvent.TrackSplashEnd());
+			StartCoroutine(SplashEvent.TrackSplashEnd());
 #endif
 
 			StartCoroutine(UserIDManager.LoadId(OnIdLoaded));
@@ -119,9 +120,9 @@ namespace SDK
 			try
 			{
 #if ONKI_SDK
-				// SplashEvent.OnFirebaseReady();
+				SplashEvent.OnFirebaseReady();
 #endif
-				// FirstSceneLoadEvent.OnFirebaseReady();
+				FirstSceneLoadEvent.OnFirebaseReady();
 			}
 			catch (Exception e)
 			{

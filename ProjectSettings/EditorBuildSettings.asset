@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Init.unity
+    guid: a4788c956a9b34448a206e72244822ff
+  - enabled: 1
     path: Assets/Scenes/Spline.unity
     guid: 5412909e4b6279d49ab73845b85f138e
   m_configObjects:
