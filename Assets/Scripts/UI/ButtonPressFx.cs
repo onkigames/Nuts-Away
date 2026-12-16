@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -52,7 +52,9 @@ public class ButtonPressFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandl
     public void OnPointerDown(PointerEventData e)
     {
         if (_button != null && !_button.IsInteractable()) return;
-        if (!_pressed && _amount <= 0f) Collect();
+        // Only read the rest scale when nothing is animating. The release springs back with OutBack, so for a moment
+        // the content is a bit bigger than rest (_amount < 0); reading it then made fast repeated taps grow the button.
+        if (!_pressed && (_tween == null || !_tween.IsActive())) Collect();
         _pressed = true;
         Animate(1f, pressTime, Ease.OutQuad);
     }
@@ -71,7 +73,8 @@ public class ButtonPressFx : MonoBehaviour, IPointerDownHandler, IPointerUpHandl
     private void Animate(float to, float time, Ease ease)
     {
         _tween?.Kill();
-        _tween = DOVirtual.Float(_amount, to, time, Apply).SetEase(ease).SetUpdate(true).SetLink(gameObject);
+        _tween = DOVirtual.Float(_amount, to, time, Apply).SetEase(ease).SetUpdate(true).SetLink(gameObject)
+            .OnComplete(() => _tween = null);
     }
 
     /// <summary>Scales the content around the button's centre (not each child's own pivot).</summary>

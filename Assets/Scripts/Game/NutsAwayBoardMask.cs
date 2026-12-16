@@ -10,6 +10,11 @@ public class NutsAwayBoardMask : MonoBehaviour
     private readonly List<Transform> _slotTransforms = new List<Transform>();
     private readonly List<Vector3> _slotScales = new List<Vector3>();
     private readonly List<Vector3> _lastScales = new List<Vector3>();
+    private readonly List<Vector3> _lastPositions = new List<Vector3>();
+    private bool _needMeasure = true;   // nothing moved since the last measure: skip the work
+    private Vector3 _camPos;
+    private float _camSize, _camFov;
+    private int _screenW, _screenH, _activeSlots = -1;
     private readonly List<int> _stillFrames = new List<int>();
     private const int SettleFrames = 10;   // a scale that stays put this long becomes the slot's default
     private bool _measured;
@@ -25,7 +30,10 @@ public class NutsAwayBoardMask : MonoBehaviour
         {
             var t = _slotTransforms[i];
             if (t == null) continue;
-            Vector3 s = t.localScale;
+            Vector3 s = t.lossyScale;   // also catches a punch on any parent in between
+            Vector3 pos = t.position;
+            if ((s - _lastScales[i]).sqrMagnitude >= 1e-8f || (pos - _lastPositions[i]).sqrMagnitude >= 1e-8f) _needMeasure = true;
+            _lastPositions[i] = pos;
             _stillFrames[i] = (s - _lastScales[i]).sqrMagnitude < 1e-8f ? _stillFrames[i] + 1 : 0;
             _lastScales[i] = s;
             if (_stillFrames[i] >= SettleFrames) _slotScales[i] = s;   // settled (e.g. after a pop-in)
@@ -66,16 +74,23 @@ public class NutsAwayBoardMask : MonoBehaviour
         _slotTransforms.Clear();
         _slotScales.Clear();
         _lastScales.Clear();
+        _lastPositions.Clear();
+        _needMeasure = true;
         _stillFrames.Clear();
         _measured = false;
         foreach (var slot in FindObjectsByType<ExtraSlot>(FindObjectsSortMode.None))
         {
-            _slotRenderers.AddRange(slot.GetComponentsInChildren<MeshRenderer>());
-            foreach (var t in slot.GetComponentsInChildren<Transform>(true))
+            var renderers = slot.GetComponentsInChildren<MeshRenderer>();
+            _slotRenderers.AddRange(renderers);
+            // Only the slot and its meshes: the line depends on nothing else, and fewer checks per frame.
+            var watched = new List<Transform> { slot.transform };
+            foreach (var r in renderers) if (r.transform != slot.transform) watched.Add(r.transform);
+            foreach (var t in watched)
             {
                 _slotTransforms.Add(t);
-                _slotScales.Add(t.localScale);
-                _lastScales.Add(t.localScale);
+                _slotScales.Add(t.lossyScale);
+                _lastScales.Add(t.lossyScale);
+                _lastPositions.Add(t.position);
                 _stillFrames.Add(SettleFrames);
             }
         }
@@ -90,6 +105,16 @@ public class NutsAwayBoardMask : MonoBehaviour
         if (_measured && SlotsAnimating()) return;
         var game = NutsAwayGame.Instance;
         if (_measured && game != null && game.CurrentState != NutsAwayGame.State.Playing) return;   // win / lose: freeze
+        var camT = _camera.transform;
+        if (camT.position != _camPos || _camera.orthographicSize != _camSize || _camera.fieldOfView != _camFov ||
+            Screen.width != _screenW || Screen.height != _screenH) _needMeasure = true;
+        int active = 0;
+        foreach (var r in _slotRenderers) if (r != null && r.gameObject.activeInHierarchy) active++;
+        if (active != _activeSlots) { _activeSlots = active; _needMeasure = true; }   // a slot was added (revive)
+        if (_measured && !_needMeasure) return;
+        _needMeasure = false;
+        _camPos = camT.position; _camSize = _camera.orthographicSize; _camFov = _camera.fieldOfView;
+        _screenW = Screen.width; _screenH = Screen.height;
         _measured = true;
         // Slot meshes, rather than fixed screen pixels, keep the boundary correct on different aspect ratios.
         float top = 0.72f;

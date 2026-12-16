@@ -359,16 +359,29 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
         }
         GetComponent<NutsAwayBoardZoom>()?.PreFit();   // final size before anything is visible: no scale snap later
         // 1) empty pipes pop in one after another, 2) then the nuts screw on
-        foreach (var renderer in loadingRenderers) if (renderer != null) renderer.enabled = true;
         float pipesDone = 0f;
         for (int p = 0; p < _pipes.Count; p++)
             pipesDone = Mathf.Max(pipesDone, p * pipeIntroStagger + _pipes[p].AppearDuration);
+        // One pipe per frame (its nuts and locks are instantiated in Spawn): spawning every pipe in the same
+        // frame was one big hitch right when the intro starts. Delays subtract the frames already spent,
+        // so the stagger looks the same. A pipe's renderers turn on only once it has spawned (scale 0).
+        float spawnStart = Time.time;
         for (int p = 0; p < _pipes.Count; p++)               // after the blockers are known (hidden nuts reveal on spawn)
         {
-            _pipes[p].AppearDelay = p * pipeIntroStagger;
-            _pipes[p].IntroDelay = pipesDone * 0.8f + nutsAfterPipesDelay + p * nutPipeStagger;
+            float late = Time.time - spawnStart;
+            _pipes[p].AppearDelay = Mathf.Max(0f, p * pipeIntroStagger - late);
+            _pipes[p].IntroDelay = Mathf.Max(0f, pipesDone * 0.8f + nutsAfterPipesDelay + p * nutPipeStagger - late);
             _pipes[p].Spawn();
+            var pipeTransform = _pipes[p].transform;
+            foreach (var renderer in loadingRenderers)
+                if (renderer != null && renderer.transform.IsChildOf(pipeTransform)) renderer.enabled = true;
+            if (spreadWork && p < _pipes.Count - 1)
+            {
+                yield return null;
+                if (version != _loadVersion) yield break;
+            }
         }
+        foreach (var renderer in loadingRenderers) if (renderer != null) renderer.enabled = true;   // anything left over
         foreach (var rod in _pipes) rod.RefreshReveals(); // every pipe now has its nuts
 
         var queue = new List<ColorType>();

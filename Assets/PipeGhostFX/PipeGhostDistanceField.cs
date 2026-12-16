@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // Generated once during preparation. The two separable distance passes are O(pixels),
 // independent of how many samples a curved pipe contains.
@@ -11,7 +11,32 @@ public static class PipeGhostDistanceField
         public float Range;
     }
 
+    /// <summary>CPU result of the distance field, safe to compute on a worker thread.</summary>
+    public sealed class Data
+    {
+        public Color32[] Pixels;
+        public int Width, Height;
+        public Vector2 Min, Max;
+        public float Range;
+    }
+
     public static Field Build(Vector2[] path, float padding, float worldTexel, int maxResolution)
+    {
+        return CreateTexture(Compute(path, padding, worldTexel, maxResolution));
+    }
+
+    /// <summary>Main thread only: uploads a computed field.</summary>
+    public static Field CreateTexture(Data data)
+    {
+        var texture = new Texture2D(data.Width, data.Height, TextureFormat.RGBA32, 1, true)
+        { name = "Pipe Glow Distance Field", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        texture.SetPixels32(data.Pixels);
+        texture.Apply(false, true);
+        return new Field { Texture = texture, Min = data.Min, Max = data.Max, Range = data.Range };
+    }
+
+    /// <summary>Pure math, no Unity objects: can run on a worker thread.</summary>
+    public static Data Compute(Vector2[] path, float padding, float worldTexel, int maxResolution)
     {
         if (path == null || path.Length == 0) throw new System.ArgumentException("Empty pipe path");
         Vector2 lo = path[0], hi = path[0];
@@ -60,13 +85,9 @@ public static class PipeGhostDistanceField
             int encoded = Mathf.RoundToInt(Mathf.Clamp01(Mathf.Sqrt(distances[i]) * texel / range) * 65535f);
             pixels[i] = new Color32((byte)(encoded >> 8), (byte)(encoded & 255), 0, 255);
         }
-        var texture = new Texture2D(width, height, TextureFormat.RGBA32, 1, true)
-        { name = "Pipe Glow Distance Field", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-        texture.SetPixels32(pixels);
-        texture.Apply(false, true);
         // Vertices sit at the texture edges; account for the half texel there.
-        return new Field { Texture = texture, Min = lo - Vector2.one * texel * .5f,
-            Max = hi + Vector2.one * texel * .5f, Range = range };
+        return new Data { Pixels = pixels, Width = width, Height = height,
+            Min = lo - Vector2.one * texel * .5f, Max = hi + Vector2.one * texel * .5f, Range = range };
     }
 
     private static void Transform(float[] input, float[] output, int length, int[] sites, float[] boundaries)

@@ -54,7 +54,8 @@ public class WinPanel : BaseUIPanel
     private bool _opened, _claimed, _rewardPending;
     private Vector3 _coinBarScale = Vector3.one;
     private int _reward;
-    private Sequence _intro, _idle;
+    private Sequence _intro;
+    private Tween _idle;
     private CanvasGroup _panelGroup;
     private readonly List<GameObject> _flying = new List<GameObject>();
 
@@ -297,8 +298,8 @@ public class WinPanel : BaseUIPanel
     {
         _idle?.Kill();
         if (coinSource == null || _claimed) return;
-        _idle = DOTween.Sequence().SetUpdate(true).SetTarget(this).SetLink(gameObject)
-            .Append(coinSource.DOScale(1.04f, 0.9f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo));
+        _idle = coinSource.DOScale(1.04f, 0.9f).SetEase(Ease.InOutSine).SetLoops(-1, LoopType.Yoyo)
+            .SetUpdate(true).SetTarget(this).SetLink(gameObject);
     }
 
     // ------------------------------------------------------------------ claim / leave

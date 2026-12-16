@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 #if UNITY_EDITOR
@@ -189,9 +189,20 @@ public class CircleLightController : MonoBehaviour
         materials.AddRange(_materialBuffer);
     }
 
+    static readonly Dictionary<Shader, bool> _circleShaders = new Dictionary<Shader, bool>();
+
     static bool IsCircleMaterial(Material material)
     {
-        return material != null && material.shader != null && material.shader.name.Contains(ShaderTag);
+        if (material == null) return false;
+        var shader = material.shader;
+        if (shader == null) return false;
+        bool circle;
+        if (!_circleShaders.TryGetValue(shader, out circle))
+        {
+            circle = shader.name.Contains(ShaderTag);   // shader.name allocates: ask once per shader
+            _circleShaders[shader] = circle;
+        }
+        return circle;
     }
 
     [ContextMenu("Refresh Follow Targets")]

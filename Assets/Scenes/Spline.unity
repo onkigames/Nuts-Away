@@ -5617,6 +5617,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8563124812761508343, guid: 073c183b1fdb2714a8226ccc5e4b334a, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8563124812761508343, guid: 073c183b1fdb2714a8226ccc5e4b334a, type: 3}
       propertyPath: materials.Array.size
       value: 0
       objectReference: {fileID: 0}
@@ -11650,7 +11654,7 @@ Camera:
   serializedVersion: 2
   m_ClearFlags: 4
   m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
-  m_projectionMatrixMode: 0
+  m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
   m_Iso: 200

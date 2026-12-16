@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -70,7 +70,11 @@ public sealed class PipeGhostOutlineFX : MonoBehaviour
     private Vector3 preparedLocalPosition, preparedRelativeScale;
     private Quaternion preparedLocalRotation;
     private RodGenerator sourceRod;
-    private static int lastPreparedFrame = -1;
+    private static int lastPreparedFrame = -1, lastSampledFrame = -1;
+    private Sample[] pendingSamples, precomputedSamples;   // pipe samples taken once, reused by Build
+    private struct Sample { public Vector3 Position; public Quaternion Rotation; }
+    private PipeGhostDistanceField.Data pendingField;      // computed off the main thread for this pipe
+    private PipeGhostDistanceField.Data precomputedField;  // handed to the ghost that builds the glow
 
     private System.Collections.IEnumerator Start()
     {
@@ -79,8 +83,28 @@ public sealed class PipeGhostOutlineFX : MonoBehaviour
         var rod = GetComponent<RodGenerator>();
         if (!rod) yield break;
         while (rod && (!rod.IsSpawned || rod.IsIntroPlaying)) yield return null;
+        // The glow's distance field is the heavy part: compute it on a worker thread, then only upload it here.
+        // Pipes finish their intro together: sample one pipe per frame, not all of them in the same frame.
+        while (rod && lastSampledFrame == Time.frameCount) yield return null;
+        lastSampledFrame = Time.frameCount;
+        if (rod && !rod.IsEmpty && enableGlowWave && rod.SplineContainer && rod.Length > .001f)
+        {
+            Vector3 scaleAtStart = rod.transform.lossyScale;
+            Vector2[] path; float maxRadius;
+            if (GlowPath(rod, out path, out maxRadius))
+            {
+                float texel = sdfWorldTexel; int res = sdfMaxResolution;
+                var task = System.Threading.Tasks.Task.Run(() => PipeGhostDistanceField.Compute(path, maxRadius, texel, res));
+                while (!task.IsCompleted) yield return null;
+                if (rod && !task.IsFaulted && (rod.transform.lossyScale - scaleAtStart).sqrMagnitude < 1e-8f)
+                    pendingField = task.Result;
+                else pendingSamples = null;   // the board moved meanwhile: Build samples again
+            }
+        }
         while (rod && lastPreparedFrame == Time.frameCount) yield return null;
         if (rod && !rod.IsEmpty) { lastPreparedFrame = Time.frameCount; Prepare(rod); }
+        pendingField = null;
+        pendingSamples = null;
     }
 
     public static void Play(RodGenerator rod)
@@ -139,6 +163,10 @@ public sealed class PipeGhostOutlineFX : MonoBehaviour
         fx.whiteFlashIntensity = whiteFlashIntensity;
         fx.whiteFlashColor = whiteFlashColor;
         fx.sourceRod = rod;
+        fx.precomputedField = pendingField;
+        fx.precomputedSamples = pendingSamples;
+        pendingField = null;
+        pendingSamples = null;
         fx.Build(rod, ghostShader);
         if (fx.enableWhiteFlash) fx.BuildFlash(rod);
         preparedGhost = go;
@@ -147,6 +175,34 @@ public sealed class PipeGhostOutlineFX : MonoBehaviour
         Vector3 scale = rod.transform.lossyScale;
         preparedRelativeScale = new Vector3(1f / Mathf.Max(.0001f, Mathf.Abs(scale.x)),
             1f / Mathf.Max(.0001f, Mathf.Abs(scale.y)), 1f / Mathf.Max(.0001f, Mathf.Abs(scale.z)));
+    }
+
+    /// <summary>Same 2D path and radius Build/BuildGlow use, so the field can be computed ahead of time.</summary>
+    private bool GlowPath(RodGenerator rod, out Vector2[] path, out float maxRadius)
+    {
+        path = null; maxRadius = 0f;
+        var normal = -rod.SplineContainer.transform.forward;
+        var right = rod.SplineContainer.transform.right;
+        var deformer = rod.GetComponentInChildren<SplineMeshDeformer>();
+        float baseRadius = (deformer && deformer.TubeRadius > 0f ? deformer.TubeRadius : .22f)
+            * Mathf.Abs(rod.SplineContainer.transform.lossyScale.x);
+        maxRadius = baseRadius * Mathf.Max(startRadiusMultiplier, endRadiusMultiplier);
+        Vector3 x = Vector3.ProjectOnPlane(right, normal).normalized;
+        Vector3 y = Vector3.Cross(normal, x).normalized;
+        if (x.sqrMagnitude < .5f || y.sqrMagnitude < .5f) return false;
+        rod.Evaluate(0, out var origin, out _);
+        int n = Mathf.Clamp(Mathf.CeilToInt(rod.Length / .035f), 8, 2048);
+        path = new Vector2[n + 1];
+        var samples = new Sample[n + 1];
+        for (int i = 0; i <= n; i++)
+        {
+            rod.Evaluate(rod.Length * i / n, out var p, out var r);
+            samples[i] = new Sample { Position = p, Rotation = r };
+            Vector3 c = p - origin;
+            path[i] = new Vector2(Vector3.Dot(c, x), Vector3.Dot(c, y));
+        }
+        pendingSamples = samples;
+        return true;
     }
 
     private void Build(RodGenerator rod, Shader shader)
@@ -160,9 +216,13 @@ public sealed class PipeGhostOutlineFX : MonoBehaviour
         transform.position = origin - normal * depthBehind;
         int n = Mathf.Clamp(Mathf.CeilToInt(rod.Length / .035f), 8, 2048);
         var centers = new Vector3[n+1]; var sides = new Vector3[n+1]; var dirs = new Vector3[n+1];
+        var cached = precomputedSamples != null && precomputedSamples.Length == n + 1 ? precomputedSamples : null;
+        precomputedSamples = null;
         for (int i=0; i<=n; i++)
         {
-            rod.Evaluate(rod.Length * i / n, out var p, out var rot);
+            Vector3 p; Quaternion rot;
+            if (cached != null) { p = cached[i].Position; rot = cached[i].Rotation; }
+            else rod.Evaluate(rod.Length * i / n, out p, out rot);
             centers[i] = p - origin;
             dirs[i] = Vector3.ProjectOnPlane(rot * Vector3.forward, normal).normalized;
             if (dirs[i].sqrMagnitude < .001f) dirs[i] = i > 0 ? dirs[i-1] : rod.SplineContainer.transform.right;
@@ -266,7 +326,10 @@ public sealed class PipeGhostOutlineFX : MonoBehaviour
         if (x.sqrMagnitude < .5f || y.sqrMagnitude < .5f) return;
         var path = new Vector2[centers.Length];
         for (int i=0; i<path.Length; i++) path[i] = new Vector2(Vector3.Dot(centers[i],x),Vector3.Dot(centers[i],y));
-        var field = PipeGhostDistanceField.Build(path, maxRadius, sdfWorldTexel, sdfMaxResolution);
+        var field = precomputedField != null && precomputedField.Pixels != null
+            ? PipeGhostDistanceField.CreateTexture(precomputedField)
+            : PipeGhostDistanceField.Build(path, maxRadius, sdfWorldTexel, sdfMaxResolution);
+        precomputedField = null;
         glowField = field.Texture;
         Vector2 lo = field.Min, hi = field.Max;
         glowMesh = new Mesh { name="Pipe SDF Quad" };
