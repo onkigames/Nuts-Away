@@ -1,37 +1,40 @@
 ﻿using System.Collections;
+using DG.Tweening;
 using UnityEngine;
 
 /// <summary>
-/// Bouncy Breaker style level change without the loading screen. The finished board (pipes + nuts) slides out
-/// to the left while the top bar (restart, level, pause) slides up off the screen; the scene reloads; then the
-/// new board slides in from the right and the top bar comes back down with the new level number.
-/// The extra slots and the background stay where they are (same in every level), and the new boxes come in
-/// with their own animation. No screenshot, so the colours stay exactly as in the game.
+/// Bouncy Breaker style level change without the loading screen (DOTween):
+/// 1) the finished board slides out to the left while the top bar (restart, level, pause) goes up,
+/// 2) the scene reloads under it (no loading panel),
+/// 3) the new board slides in from the right,
+/// 4) then the top bar comes back down with the new level number.
+/// The extra slots and the background stay put; the new boxes come in with their own animation.
 /// </summary>
-[DefaultExecutionOrder(1000)]
 public class NutsAwayLevelSwipe : MonoBehaviour
 {
     private const float OutTime = 0.3f;
-    private const float InTime = 0.4f;
+    private const float InTime = 0.5f;
+    private const float BarTime = 0.3f;
+    private const float TopBarLift = 450f;   // canvas units the top bar moves up (off screen)
     private const float MaxWait = 8f;
 
-    /// <summary>True from the start of the swipe until the new level has slid in (the loading panel stays hidden).</summary>
+    /// <summary>True from the start of the swipe until the new level is fully in (the loading panel stays hidden).</summary>
     public static bool Busy { get; private set; }
 
-    private Transform _root;
-    private Vector3 _rootBase, _shiftDir;
-    private float _shift;   // in screen widths: -1 = one screen to the left, +1 = one screen to the right
     private NutsAwayLevelLoader _newLoader;
-    private const float TopBarLift = 450f;   // canvas units the top bar moves up (off screen)
-    private RectTransform[] _topBar;
-    private Vector2[] _topBarBase;
-    private float _barShift;                 // 0 = in place, 1 = up off screen
-    private const float BarInTime = 0.3f;
-    private float _barIn = -1f;              // 0..1 while the new top bar comes down
-    private int _barWait;
+    private Transform _newRoot;
+    private Vector3 _newRootBase;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => Busy = false;
+
+    // The swipe tweens run on manual update with the frame time capped at 1/30 s: the scene load, the level
+    // build and the first nut animations make a few long frames, and a normal tween would jump through them.
+    private void Update()
+    {
+        float dt = Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
+        DOTween.ManualUpdate(dt, dt);
+    }
 
     /// <summary>Go to the next level with the swipe.</summary>
     public static void PlayNext()
@@ -46,122 +49,87 @@ public class NutsAwayLevelSwipe : MonoBehaviour
 
     private IEnumerator Run()
     {
-        // 1) the finished board slides out to the left
+        // 1) old board out to the left, top bar up
         var loader = NutsAwayLevelLoader.Instance;
-        TakeBoard(loader);
-        TakeTopBar();
-        for (float t = 0f; t < 1f; )
-        {
-            t = Mathf.Min(1f, t + Dt / OutTime);
-            _shift = -t * t * t;   // ease in
-            _barShift = t;   // linear
-            yield return null;
-        }
-        _topBar = null;
+        var outSeq = DOTween.Sequence().SetUpdate(UpdateType.Manual);
+        if (loader != null && Board(loader, out var root, out var shift))
+            outSeq.Join(root.DOMove(root.position - shift, OutTime).SetEase(Ease.Linear));
+        foreach (var rt in TopBar())
+            outSeq.Join(rt.DOAnchorPosY(rt.anchoredPosition.y + TopBarLift, OutTime).SetEase(Ease.InSine));
+        yield return outSeq.WaitForCompletion();
 
-        // 2) next level loads; its board is placed one screen to the right as soon as it is built
-        _root = null;
+        // 2) next level loads; its top bar is kept up and its board is placed off to the right once built
         if (loader != null) loader.Next();
         yield return null;
-        float start = Time.realtimeSinceStartup;
-        while (_root == null && Time.realtimeSinceStartup - start < MaxWait)
+        float wait = Time.realtimeSinceStartup;
+        while ((NutsAwayLevelLoader.Instance == null || NutsAwayLevelLoader.Instance == loader) &&
+               Time.realtimeSinceStartup - wait < MaxWait)
+            yield return null;   // the new scene is in
+        var bar = TopBar();
+        var barBase = new Vector2[bar.Length];
+        for (int i = 0; i < bar.Length; i++)
         {
-            if (_topBar == null)
-            {
-                TakeTopBar();   // new scene's top bar: starts up and comes down right away
-                _barShift = 1f;
-                _barIn = 0f;
-                _barWait = 2;
-            }
-            StepTopBarIn();
+            barBase[i] = bar[i].anchoredPosition;
+            bar[i].anchoredPosition = barBase[i] + new Vector2(0f, TopBarLift);
+        }
+        float start = Time.realtimeSinceStartup;
+        while (_newRoot == null && Time.realtimeSinceStartup - start < MaxWait)
+        {
             var l = NutsAwayLevelLoader.Instance;
             if (l != null && l != _newLoader)
             {
                 _newLoader = l;
                 l.LevelLoaded += OnNewLevelLoaded;
             }
-            if (l != null && !l.IsLoading && l.CurrentLevel != null && _root == null && Time.realtimeSinceStartup - start > 0.5f)
+            if (l != null && !l.IsLoading && l.CurrentLevel != null && _newRoot == null && Time.realtimeSinceStartup - start > 0.5f)
                 break;   // built before we could listen: no slide-in, just show it
             yield return null;
         }
-
-        // 3) the new board slides in from the right
-        for (float t = 0f; t < 1f && _root != null; )
-        {
-            t = Mathf.Min(1f, t + Dt / InTime);
-            float k = 1f - (1f - t) * (1f - t) * (1f - t);   // ease out
-            _shift = 1f - k;
-            StepTopBarIn();
-            yield return null;
-        }
-
-        while (_barIn >= 0f && _barIn < 1f) { StepTopBarIn(); yield return null; }
-        _shift = 0f;
-        _barShift = 0f;
-        ApplyTopBar();
-        _topBar = null;
-        if (_root != null) _root.position = _rootBase;
         if (_newLoader != null) _newLoader.LevelLoaded -= OnNewLevelLoaded;
-        _root = null;
+
+        // 3) new board in from the right
+        if (_newRoot != null)
+            yield return _newRoot.DOMove(_newRootBase, InTime).SetEase(Ease.Linear).SetUpdate(UpdateType.Manual).WaitForCompletion();
+
+        // 4) then the top bar comes down
+        var inSeq = DOTween.Sequence().SetUpdate(UpdateType.Manual);
+        for (int i = 0; i < bar.Length; i++)
+            if (bar[i] != null) inSeq.Join(bar[i].DOAnchorPos(barBase[i], BarTime).SetEase(Ease.OutSine));
+        yield return inSeq.WaitForCompletion();
+
         Busy = false;
         Destroy(gameObject);
     }
 
-    // Runs after NutsAwayBoardZoom's own LevelLoaded handler (it subscribed first), so the zoom keeps the
-    // real board position as its base; the shift is only visual and ends at exactly that position.
+    // Runs after NutsAwayBoardZoom's LevelLoaded handler (it subscribed first), so the zoom keeps the real
+    // board position as its base; the board starts off to the right and tweens back to exactly that position.
     private void OnNewLevelLoaded(NutsAwayLevelLoader.LevelData level)
     {
-        TakeBoard(_newLoader);
-        if (_topBar == null) { TakeTopBar(); _barShift = 1f; _barIn = 0f; }
-        _shift = 1f;
-        if (_root != null) _root.position = _rootBase + _shiftDir * _shift;
-        ApplyTopBar();
+        if (!Board(_newLoader, out var root, out var shift)) return;
+        _newRoot = root;
+        _newRootBase = root.position;
+        root.position = _newRootBase + shift;
     }
 
-    private void TakeBoard(NutsAwayLevelLoader loader)
+    private static bool Board(NutsAwayLevelLoader loader, out Transform root, out Vector3 shift)
     {
-        _root = loader != null ? loader.BoardRoot : null;
+        root = loader != null ? loader.BoardRoot : null;
+        shift = Vector3.zero;
         var cam = Camera.main;
-        if (_root == null || cam == null) { _root = null; return; }
-        _rootBase = _root.position;
-        float depth = Mathf.Max(0.1f, Vector3.Dot(_rootBase - cam.transform.position, cam.transform.forward));
+        if (root == null || cam == null) return false;
+        float depth = Mathf.Max(0.1f, Vector3.Dot(root.position - cam.transform.position, cam.transform.forward));
         float worldWidth = (cam.ViewportToWorldPoint(new Vector3(1f, 0.5f, depth)) -
                             cam.ViewportToWorldPoint(new Vector3(0f, 0.5f, depth))).magnitude;
-        _shiftDir = cam.transform.right * worldWidth * 1.1f;   // a little extra so nothing peeks in
+        shift = cam.transform.right * worldWidth * 1.1f;   // a little extra so nothing peeks in
+        return true;
     }
 
-    // Frame time capped at 1/30 s: the scene load and the first build frames are long, and an uncapped step
-    // would make the motion jump instead of gliding.
-    private static float Dt => Mathf.Min(Time.unscaledDeltaTime, 1f / 30f);
-
-    private void StepTopBarIn()
-    {
-        if (_barIn < 0f || _barIn >= 1f) return;
-        if (_barWait > 0) { _barWait--; return; }   // let the new scene's first heavy frames pass
-        _barIn = Mathf.Min(1f, _barIn + Dt / BarInTime);
-        _barShift = 1f - _barIn;   // linear
-    }
-
-    private void TakeTopBar()
+    private static RectTransform[] TopBar()
     {
         var ui = FindFirstObjectByType<NutsAwayUI>();
-        _topBar = ui != null ? ui.TopBarItems : null;
-        if (_topBar == null) return;
-        _topBarBase = new Vector2[_topBar.Length];
-        for (int i = 0; i < _topBar.Length; i++)
-            if (_topBar[i] != null) _topBarBase[i] = _topBar[i].anchoredPosition;
-    }
-
-    private void ApplyTopBar()
-    {
-        if (_topBar == null) return;
-        for (int i = 0; i < _topBar.Length; i++)
-            if (_topBar[i] != null) _topBar[i].anchoredPosition = _topBarBase[i] + new Vector2(0f, TopBarLift * _barShift);
-    }
-
-    private void LateUpdate()
-    {
-        if (_root != null) _root.position = _rootBase + _shiftDir * _shift;
-        ApplyTopBar();
+        var items = ui != null ? ui.TopBarItems : new RectTransform[0];
+        var list = new System.Collections.Generic.List<RectTransform>();
+        foreach (var rt in items) if (rt != null) list.Add(rt);
+        return list.ToArray();
     }
 }
