@@ -86,7 +86,7 @@ namespace SDK.Firebase
 				Debug.Log($"Result: {dependencyStatus}");
 				if (dependencyStatus == DependencyStatus.Available)
 				{
-					InitializeFirebase();
+					StartCoroutine(InitializeFirebase());
 				}
 				else
 				{
@@ -97,9 +97,12 @@ namespace SDK.Firebase
 			});
 		}
 
-		private void InitializeFirebase()
+		private System.Collections.IEnumerator InitializeFirebase()
 		{
+			// Native SDK setup stays on the main thread, spread across loading frames.
+			yield return null;
 			FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
+			yield return null;
 			FirebaseAnalytics.SetConsent(new Dictionary<ConsentType, ConsentStatus> {
 				{ ConsentType.AnalyticsStorage,  ConsentStatus.Granted },
 				// ATT authorization and advertising consent are separate decisions. These stay
@@ -108,15 +111,19 @@ namespace SDK.Firebase
 				{ ConsentType.AdUserData,        ConsentStatus.Denied  },
 				{ ConsentType.AdPersonalization, ConsentStatus.Denied  }
 			});
+			yield return null;
 			FirebaseAnalytics.SetUserId(UserIDManager.ID);
+			yield return null;
 			_properties.ApplyProperties(force: true); // all user properties before the first event
 
 
 			_analyticsReady = true;
 
+			yield return null;
 			if (_pendingAdConsent.HasValue)
 				SetAdConsent(_pendingAdConsent.Value);
 			
+			yield return null;
 			_inited = true;
 			OnInited?.Invoke();
 		}

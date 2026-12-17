@@ -61,7 +61,8 @@ public sealed class GameAnalytics : MonoBehaviour
 
     private void Update()
     {
-        while (Ready && Pending.Count > 0)
+        // Keep queued startup events in order, with at most one queued event per frame.
+        if (Ready && Pending.Count > 0)
         {
             Action send = Pending.Dequeue();
             try { send(); }

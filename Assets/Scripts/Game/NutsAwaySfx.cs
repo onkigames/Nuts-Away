@@ -69,29 +69,48 @@ public class NutsAwaySfx : MonoBehaviour
             src.spatialBlend = 0f;
             _voices[i] = new Voice { src = src };
         }
-        // WAVs with the MP3 start silence / decoder delay cut off (Assets/Resources/Sfx)
-        _out = Load("NutsOut");
-        _in = Load("NutsIn");
-        _complete = Load("Complete");
-        _win = Load("Win");
-        _click = Load("UIClick");
-        _lose = Load("Lose");
-        _move = Load("NutMove");
-        _tick = Load("NutClick");
-        _landed = Load("Landed");          // nut lands on a slot / box post
-        _hidden = Load("Hidden");          // hidden nut shows its color
-        _unlock = Load("Lock unlock");     // pipe lock opens
-        _wrong = Load("Wrong");            // tapped nut is blocked
-        foreach (var clip in new[] { _out, _in, _complete, _win, _click, _lose, _move, _tick, _landed, _hidden, _unlock, _wrong })
-            if (clip != null && clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();   // decoded before the first play
+        StartCoroutine(PrepareClips());
         SceneManager.sceneLoaded += (s, m) => HookButtons();
         HookButtons();
     }
 
-    private static AudioClip Load(string name)
+    private System.Collections.IEnumerator PrepareClips()
     {
-        var clip = Resources.Load<AudioClip>("Sfx/" + name);
-        return clip != null ? clip : Resources.Load<AudioClip>("Sounds/" + name);
+        // Let the loading screen render first; prepare early interaction sounds first.
+        yield return null;
+        yield return LoadClip("UIClick", clip => _click = clip);
+        yield return LoadClip("NutMove", clip => _move = clip);
+        yield return LoadClip("NutClick", clip => _tick = clip);
+        yield return LoadClip("Landed", clip => _landed = clip);
+        yield return LoadClip("NutsOut", clip => _out = clip);
+        yield return LoadClip("NutsIn", clip => _in = clip);
+        yield return LoadClip("Complete", clip => _complete = clip);
+        yield return LoadClip("Win", clip => _win = clip);
+        yield return LoadClip("Lose", clip => _lose = clip);
+        yield return LoadClip("Hidden", clip => _hidden = clip);
+        yield return LoadClip("Lock unlock", clip => _unlock = clip);
+        yield return LoadClip("Wrong", clip => _wrong = clip);
+    }
+
+    private static System.Collections.IEnumerator LoadClip(string name, System.Action<AudioClip> assign)
+    {
+        var request = Resources.LoadAsync<AudioClip>("Sfx/" + name);
+        yield return request;
+        var clip = request.asset as AudioClip;
+        if (clip == null)
+        {
+            request = Resources.LoadAsync<AudioClip>("Sounds/" + name);
+            yield return request;
+            clip = request.asset as AudioClip;
+        }
+        if (clip != null)
+        {
+            if (clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
+            while (clip.loadState == AudioDataLoadState.Loading) yield return null;
+            if (clip.loadState == AudioDataLoadState.Loaded) assign(clip);
+        }
+        // Cached requests must not collapse all twelve preparations into one frame.
+        yield return null;
     }
 
     public static void Play(Sfx sfx)
