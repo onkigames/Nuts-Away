@@ -372,7 +372,9 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
             var pipeTransform = _pipes[p].transform;
             foreach (var renderer in loadingRenderers)
                 if (renderer != null && renderer.transform.IsChildOf(pipeTransform)) renderer.enabled = true;
-            if (spreadWork && p < _pipes.Count - 1)
+            // During a level swipe the board must be moved off screen in the same frame it appears:
+            // spawn every pipe at once there (the first levels are small), else one pipe sat in the middle.
+            if (spreadWork && !NutsAwayLevelSwipe.Busy && p < _pipes.Count - 1)
             {
                 yield return null;
                 if (version != _loadVersion) yield break;
