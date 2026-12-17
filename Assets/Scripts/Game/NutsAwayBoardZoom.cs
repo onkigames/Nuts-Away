@@ -51,6 +51,18 @@ public class NutsAwayBoardZoom : MonoBehaviour
     private float _pendingTapExpires;
     private Vector2 _lastScreenSize;
     private Vector3? _homePosition;
+
+    [Header("Level start zoom")]
+    [SerializeField, Range(0.5f, 1f)] private float introStartScale = 0.7f;
+     private float introZoomTime = 0.35f;
+    [SerializeField] private DG.Tweening.Ease introZoomEase = DG.Tweening.Ease.OutSine;
+    private float _introT = -1f;      // < 0: not playing
+    private bool _introStarted;       // false: waiting for the loading screen and the nuts' entry
+    private static NutsAwayBoardZoom _introOwner;
+    /// <summary>The level-start zoom is waiting or playing: the board's scale is not final yet.</summary>
+    public static bool IntroZooming => _introOwner != null && _introOwner._introT >= 0f;
+    private float _introK = 1f;       // current factor on top of the fitted size
+    private Vector3 _introLocalPivot, _introPivot, _fittedPosition, _fittedScale;
     private float _lastTop;
     private readonly List<RaycastResult> _uiHits = new List<RaycastResult>();
     private readonly List<MeshRenderer> _touchRenderers = new List<MeshRenderer>();
@@ -82,8 +94,8 @@ public class NutsAwayBoardZoom : MonoBehaviour
         _touchInputOwner = this;
         _board = _loader.BoardRoot;
         _camera = Camera.main;
-        _basePosition = _board.position;
-        _baseScale = _board.localScale;
+        _basePosition = _introT >= 0f ? _fittedPosition : _board.position;
+        _baseScale = _introT >= 0f ? _fittedScale : _board.localScale;
         Zoom = 1f;
         _targetZoom = Zoom;
         _pendingPan = Vector3.zero;
@@ -104,6 +116,8 @@ public class NutsAwayBoardZoom : MonoBehaviour
         _board = _loader.BoardRoot;
         _camera = Camera.main;
         if (_board == null || _camera == null) return;
+        _introT = -1f;
+        _introK = 1f;
         if (_homePosition == null) _homePosition = _board.position;
         _board.position = _homePosition.Value;
         NutsAwayBoardMask.MeasureNow();
@@ -136,6 +150,51 @@ public class NutsAwayBoardZoom : MonoBehaviour
         _ready = false;
         Zoom = 1f;   // the fitted scale becomes the new base in OnLevelLoaded
         _targetZoom = 1f;
+        StartIntroZoom();
+    }
+
+    /// <summary>Level start: the board appears a bit smaller and eases up to its fitted size.</summary>
+    private void StartIntroZoom()
+    {
+        // The swipe between the first levels moves the board itself; it is the intro there.
+        if (introStartScale >= 0.999f || introZoomTime <= 0f || NutsAwayLevelSwipe.Busy) return;
+        _fittedPosition = _board.position;
+        _fittedScale = _board.localScale;
+        _introLocalPivot = _localCenter;   // centre of the board's contents
+        _introPivot = _board.TransformPoint(_introLocalPivot);
+        _introT = 0f;
+        _introStarted = false;
+        _introOwner = this;
+        SetIntroScale(introStartScale);
+    }
+
+    private void UpdateIntroZoom()
+    {
+        if (_introT < 0f || _board == null) return;
+        if (!_introStarted)
+        {
+            // stay small until the loading screen is fully gone and every nut has finished its entry
+            if (NutsAwayLoadingPanel.Covering || !_pendingSetup || IsBoardMoving()) return;
+            _introStarted = true;
+        }
+        _introT += Mathf.Min(Time.deltaTime, 1f / 30f) / introZoomTime;   // a load hitch must not skip the zoom
+        if (_introT >= 1f)
+        {
+            SetIntroScale(1f);
+            _introT = -1f;
+            return;
+        }
+        SetIntroScale(Mathf.LerpUnclamped(introStartScale, 1f, DG.Tweening.DOVirtual.EasedValue(0f, 1f, _introT, introZoomEase)));
+    }
+
+    private void SetIntroScale(float k)
+    {
+        _board.localScale = _fittedScale * k;
+        if (k >= 1f) _board.position = _fittedPosition;
+        else _board.position += _introPivot - _board.TransformPoint(_introLocalPivot);   // scale around the board's centre
+        float ratio = k / _introK;
+        _introK = k;
+        if (!Mathf.Approximately(ratio, 1f)) RefreshNuts(ratio);   // nuts live outside the board
     }
 
     private void FinishSetup()
@@ -183,7 +242,8 @@ public class NutsAwayBoardZoom : MonoBehaviour
 
     private void Update()
     {
-        if (_pendingSetup && !IsBoardMoving()) FinishSetup();
+        UpdateIntroZoom();
+        if (_pendingSetup && _introT < 0f && !IsBoardMoving()) FinishSetup();
         if (_ready && (_lastScreenSize != new Vector2(Screen.width, Screen.height) ||
             !Mathf.Approximately(_lastTop, NutsAwayBoardMask.TopViewport)))
         {

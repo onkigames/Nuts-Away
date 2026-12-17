@@ -237,7 +237,10 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         parentRod.Evaluate(end, out var releasePosition, out var releaseRotation);
         Vector3 releaseDirection = releaseRotation * Vector3.forward * dir;
         float releaseSpeed = Mathf.Min(flySpeed, travel / duration * 1.2f);
-        releaseSpeed = Mathf.Min(releaseSpeed, SafeReleaseSpeed(releasePosition, releaseDirection));
+        // Near the screen border the slide used to be capped to the room left, so nuts on pipes ending close to
+        // the edge slowed down on the way out. Keep the full slide speed; only the glide past the pipe end and
+        // the speed carried into the flight are limited by the room.
+        float edgeRoom = RoomToScreenEdge(releasePosition, releaseDirection);
         float spinAngle = Mathf.Min(screwSpinPerUnit * travel, duration * maxSpinSpeed);
         float spinFrom = _spin;
         float spinSign = dir > 0 ? 1f : -1f;   // unscrew direction follows the way out
@@ -264,8 +267,8 @@ public class Bead : MonoBehaviour, IPointerClickHandler
                 SetDistance(d);
             })
             .SetEase(Ease.Linear));
-        float departSpeed = releaseSpeed;
-        float glide = Mathf.Max(0f, exitHoldDistance);
+        float departSpeed = Mathf.Min(releaseSpeed, Mathf.Max(0.5f, edgeRoom / 0.14f));
+        float glide = Mathf.Min(Mathf.Max(0f, exitHoldDistance), edgeRoom * 0.8f);
         if (glide > 0.001f)
         {
             // Keep moving at the exit speed until the hold point. Decelerating
@@ -498,7 +501,8 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         _pipeOutlineRemoved = true;
     }
 
-    private static float SafeReleaseSpeed(Vector3 position, Vector3 direction)
+    /// <summary>World distance along direction before the point reaches 3% from the screen edge.</summary>
+    private static float RoomToScreenEdge(Vector3 position, Vector3 direction)
     {
         var camera = Camera.main;
         if (camera == null) return float.PositiveInfinity;
@@ -509,7 +513,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         else if (step.x < -0.001f) room = Mathf.Min(room, (0.03f - viewport.x) / step.x);
         if (step.y > 0.001f) room = Mathf.Min(room, (0.97f - viewport.y) / step.y);
         else if (step.y < -0.001f) room = Mathf.Min(room, (0.03f - viewport.y) / step.y);
-        return Mathf.Max(0.5f, room / 0.14f);
+        return Mathf.Max(0f, room / Mathf.Max(0.0001f, direction.magnitude));
     }
 
     private static Vector3 FlightPoint(Vector3 start, Vector3 end, Vector3 launchTangent, Vector3 landingTangent, float t)
@@ -550,7 +554,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
         if (IsMoving || IsExiting || parentRod == null) return;
         float from = Distance;
         float travel = (target - from) * dir;
-        if (travel < 0.06f) { Bump(dir); if (playHitParticles) WrongTapFx(dir, hitPosition?.Invoke()); onHit?.Invoke(); return; }
+        if (travel < 0.06f) { Bump(dir); if (playHitParticles) WrongTapFx(dir, hitPosition?.Invoke()); else WrongTapSound(); onHit?.Invoke(); return; }
 
         float spinFrom = _spin, spinSign = dir > 0 ? 1f : -1f;
         float spinTotal = screwSpinPerUnit * travel;
@@ -564,7 +568,7 @@ public class Bead : MonoBehaviour, IPointerClickHandler
                 SetDistance(Mathf.LerpUnclamped(from, target, k));
             })
             .SetEase(Ease.InQuad));                       // speeds up into the obstacle
-        seq.AppendCallback(() => { if (playHitParticles) WrongTapFx(dir, hitPosition?.Invoke()); onHit?.Invoke(); });
+        seq.AppendCallback(() => { if (playHitParticles) WrongTapFx(dir, hitPosition?.Invoke()); else WrongTapSound(); onHit?.Invoke(); });
         seq.Append(DOVirtual.Float(1f, 0f, backTime, k =>
             {
                 _spin = spinFrom + spinSign * spinTotal * k;
@@ -577,10 +581,16 @@ public class Bead : MonoBehaviour, IPointerClickHandler
     }
 
     /// <summary>Particles where the nut touches what blocks it (front face of the nut).</summary>
-    private void WrongTapFx(int dir, Vector3? hitPosition = null)
+    /// <summary>Wrong sound + haptic. Also used when the blocking pipe flashes red instead of the hit particles.</summary>
+    private static void WrongTapSound()
     {
         NutsAwaySfx.Play(NutsAwaySfx.Sfx.Wrong);
         NutsAwayHaptics.Play(NutsAwayHaptics.Type.Wrong);
+    }
+
+    private void WrongTapFx(int dir, Vector3? hitPosition = null)
+    {
+        WrongTapSound();
         // Follow the pipe tangent without inheriting the nut's screw spin.
         parentRod.Evaluate(Distance, out var position, out var pipeRotation);
         Vector3 direction = pipeRotation * Vector3.forward * dir;

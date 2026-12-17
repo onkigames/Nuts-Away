@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: SDKSettings
   m_EditorClassIdentifier: 
   LogsType: 0
-  _debug: 1
+  _debug: 0
   _adConsentGranted: 1
   _eeaUser: 0
   _requestAtt: 1

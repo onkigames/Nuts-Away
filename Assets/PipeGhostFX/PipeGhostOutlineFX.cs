@@ -83,6 +83,7 @@ public sealed class PipeGhostOutlineFX : MonoBehaviour
         var rod = GetComponent<RodGenerator>();
         if (!rod) yield break;
         while (rod && (!rod.IsSpawned || rod.IsIntroPlaying)) yield return null;
+        while (rod && NutsAwayBoardZoom.IntroZooming) yield return null;   // sample the pipe at its final size
         // The glow's distance field is the heavy part: compute it on a worker thread, then only upload it here.
         // Pipes finish their intro together: sample one pipe per frame, not all of them in the same frame.
         while (rod && lastSampledFrame == Time.frameCount) yield return null;

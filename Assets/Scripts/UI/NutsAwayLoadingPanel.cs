@@ -23,9 +23,15 @@ public class NutsAwayLoadingPanel : MonoBehaviour
     private string _baseText = "Loading";
     private int _dots = -1;
     private Vector3 _baseScale = Vector3.one;
+    private static NutsAwayLoadingPanel _instance;
+
+    /// <summary>The panel is up or still fading out: anything behind it is not fully visible yet.</summary>
+    public static bool Covering => _instance != null && _instance.isActiveAndEnabled &&
+        (_instance._visible || (_instance.group != null && _instance.group.alpha > 0.01f));
 
     private void Awake()
     {
+        _instance = this;
         if (group == null) group = GetComponent<CanvasGroup>();
         if (label != null) _baseScale = label.transform.localScale == Vector3.zero ? Vector3.one : label.transform.localScale;
         if (label != null) _baseText = label.text.TrimEnd('.');

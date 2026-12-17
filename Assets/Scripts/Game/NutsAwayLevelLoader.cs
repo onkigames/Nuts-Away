@@ -105,9 +105,6 @@ public partial class NutsAwayLevelLoader : MonoBehaviour
         public string[] colors;
         public LevelData[] levels;
     }
-
- 
-
     public int LevelIndex => levelIndex;
     public bool LoadsOnStart => loadOnStart;
     public bool IsLoading { get; private set; }
